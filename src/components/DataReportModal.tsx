@@ -136,22 +136,22 @@ export function DataReportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg w-full max-w-xl shadow-lg">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div className="bg-white border border-teal-200 rounded-xl w-full max-w-xl shadow-xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-teal-600 via-cyan-600 to-indigo-600 text-white flex items-center justify-between">
           <div>
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-white">
               Ward Settings, Reports &amp; Backup
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Print audit sheets, export Excel-ready CSVs, or manage cloud ward backups
+            <p className="text-xs text-cyan-50/90 mt-0.5">
+              Print audit sheets, export Excel-ready CSVs, or manage ward backups
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer"
+            className="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-md cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -220,9 +220,11 @@ export function DataReportModal({
                   onClose();
                   setTimeout(() => window.print(), 150);
                 }}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 border border-slate-200 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-sky-900 bg-sky-50/70 border border-sky-200 hover:bg-sky-100/80 rounded-lg transition-colors cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-slate-600" />
+                <span className="w-7 h-7 rounded-md bg-sky-600 text-white flex items-center justify-center shrink-0">
+                  <Printer className="w-3.5 h-3.5" />
+                </span>
                 Print Current Ward View
               </button>
 
@@ -231,18 +233,22 @@ export function DataReportModal({
                   <button
                     type="button"
                     onClick={handleExportInventoryCsv}
-                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 border border-slate-200 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-emerald-900 bg-emerald-50/70 border border-emerald-200 hover:bg-emerald-100/80 rounded-lg transition-colors cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-slate-600" />
+                    <span className="w-7 h-7 rounded-md bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <Download className="w-3.5 h-3.5" />
+                    </span>
                     Export Inventory &amp; Expiry CSV
                   </button>
 
                   <button
                     type="button"
                     onClick={handleExportJsonBackup}
-                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 border border-slate-200 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-indigo-900 bg-indigo-50/70 border border-indigo-200 hover:bg-indigo-100/80 rounded-lg transition-colors cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-teal-700" />
+                    <span className="w-7 h-7 rounded-md bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                      <Download className="w-3.5 h-3.5" />
+                    </span>
                     Save Full Backup (JSON)
                   </button>
                 </>
@@ -253,9 +259,11 @@ export function DataReportModal({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-slate-800 border border-slate-200 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-violet-900 bg-violet-50/70 border border-violet-200 hover:bg-violet-100/80 rounded-lg transition-colors cursor-pointer"
                   >
-                    <Upload className="w-4 h-4 text-teal-700" />
+                    <span className="w-7 h-7 rounded-md bg-violet-600 text-white flex items-center justify-center shrink-0">
+                      <Upload className="w-3.5 h-3.5" />
+                    </span>
                     Restore From JSON Backup
                   </button>
                   <input

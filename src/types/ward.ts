@@ -22,6 +22,12 @@ export interface CategoryMeta {
   isEquipment?: boolean;
 }
 
+export interface StoreRoomList {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export interface ScheduleTask {
   id: string;
   title: string;
@@ -47,6 +53,7 @@ export type IvMedsGroupId = 'cad' | 'high-alert' | 'refrigerator' | 'iv-fluids' 
 export interface InventoryItem {
   id: string;
   categoryId: string;
+  storeRoomId?: string; // Store room list ID for Store Items (e.g., 'store-1', 'store-2')
   medGroup?: IvMedsGroupId;
   name: string;
   unit: 'CCU' | 'SD' | 'General Ward';
@@ -453,6 +460,7 @@ export interface WardStoreData {
   wardName: string;
   defaultInspector: string;
   customCategories: CategoryMeta[];
+  storeRooms?: StoreRoomList[];
   tasks: ScheduleTask[];
   inventory: InventoryItem[];
   environmentalChecks: EnvironmentalCheckItem[];

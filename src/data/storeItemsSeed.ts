@@ -1,4 +1,11 @@
-import type { InventoryItem } from '../types/ward';
+import type { InventoryItem, StoreRoomList } from '../types/ward';
+
+export const DEFAULT_STORE_ROOM_ID = 'store-1';
+
+export const DEFAULT_STORE_ROOMS: StoreRoomList[] = [
+  { id: 'store-1', name: 'Store 1', description: 'Primary ward store room checklist' },
+  { id: 'store-2', name: 'Store 2', description: 'Secondary ward store room checklist' },
+];
 
 export const STORE_SECTIONS = [
   'SURGICAL DISPOSABLE',
@@ -532,10 +539,15 @@ const RAW_STORE_CHECKLIST_ITEMS: StoreSeedTuple[] = [
   { section: 'STATIONARY STORE', description: 'File Box', itemCode: '22G45-70-00851', otherCode: '22G45-70-00855' },
 ];
 
-export function createInitialStoreItems(today: string): InventoryItem[] {
+export function createInitialStoreItems(
+  today: string,
+  storeRoomId: string = DEFAULT_STORE_ROOM_ID
+): InventoryItem[] {
+  const idPrefix = storeRoomId === DEFAULT_STORE_ROOM_ID ? 'store-cat' : `${storeRoomId}-cat`;
   return RAW_STORE_CHECKLIST_ITEMS.map((entry, idx) => ({
-    id: `store-cat-${String(idx + 1).padStart(3, '0')}`,
+    id: `${idPrefix}-${String(idx + 1).padStart(3, '0')}`,
     categoryId: 'store',
+    storeRoomId,
     name: entry.description,
     unit: 'General Ward',
     locationDetail: entry.section,

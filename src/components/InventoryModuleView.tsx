@@ -1,18 +1,24 @@
 import {
   AlertTriangle,
+  Building2,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
   Edit3,
   Eye,
   FileEdit,
+  FolderPlus,
   Minus,
+  Pencil,
   Plus,
   Printer,
   Search,
   Trash2,
   Users,
   Wrench,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -23,6 +29,7 @@ import type {
   EquipmentStatus,
   InventoryItem,
   SectionPeriodMeta,
+  StoreRoomList,
   StoreStaffAssignment,
   TransferBagChecklistMeta,
 } from '../types/ward';
@@ -43,7 +50,11 @@ import {
   isTickableEquipmentTable,
 } from '../data/equipmentSeed';
 import { getEarliestIsoFromExpiryText } from '../data/prepRoomSeed';
-import { STORE_SECTIONS } from '../data/storeItemsSeed';
+import {
+  DEFAULT_STORE_ROOM_ID,
+  DEFAULT_STORE_ROOMS,
+  STORE_SECTIONS,
+} from '../data/storeItemsSeed';
 import { BloodTrolleyPrintView, type BloodTrolleyPrintScope } from './BloodTrolleyPrintView';
 import { EmergencyBagPrintView } from './EmergencyBagPrintView';
 import { EquipmentMaintenanceLogSection } from './EquipmentMaintenanceLogSection';
@@ -71,6 +82,19 @@ interface InventoryModuleViewProps {
   onUpdateTransferBagMeta?: (patch: Partial<TransferBagChecklistMeta>) => void;
   sectionMeta?: SectionPeriodMeta;
   onUpdateSectionMeta?: (patch: Partial<SectionPeriodMeta>) => void;
+  storeRooms?: StoreRoomList[];
+  onAddStoreRoom?: (
+    name: string,
+    options?: {
+      seedMode?: 'empty' | 'standard-catalog' | 'copy-from';
+      sourceRoomId?: string;
+      description?: string;
+    }
+  ) => string;
+  onRenameStoreRoom?: (roomId: string, name: string) => void;
+  onDeleteStoreRoom?: (roomId: string) => void;
+  onPopulateStoreRoom?: (roomId: string) => void;
+  onCopyStoreRoomItems?: (sourceRoomId: string, targetRoomId: string) => void;
   onAddItem: (item: Omit<InventoryItem, 'id'>) => void;
   onUpdateItem: (itemId: string, patch: Partial<InventoryItem>) => void;
   onDeleteItem: (itemId: string) => void;
@@ -99,6 +123,12 @@ export function InventoryModuleView({
   onUpdateTransferBagMeta,
   sectionMeta,
   onUpdateSectionMeta,
+  storeRooms,
+  onAddStoreRoom,
+  onRenameStoreRoom,
+  onDeleteStoreRoom,
+  onPopulateStoreRoom,
+  onCopyStoreRoomItems,
   onAddItem,
   onUpdateItem,
   onDeleteItem,
@@ -161,8 +191,52 @@ export function InventoryModuleView({
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
 
+  const resolvedStoreRooms = useMemo<StoreRoomList[]>(
+    () => (storeRooms && storeRooms.length > 0 ? storeRooms : DEFAULT_STORE_ROOMS),
+    [storeRooms]
+  );
+  const [selectedStoreRoomId, setSelectedStoreRoomId] = useState<string>(
+    () => resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID
+  );
+  const effectiveStoreRoomId = useMemo(() => {
+    if (selectedStoreRoomId === 'all') return 'all';
+    if (resolvedStoreRooms.some((r) => r.id === selectedStoreRoomId)) {
+      return selectedStoreRoomId;
+    }
+    return resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID;
+  }, [selectedStoreRoomId, resolvedStoreRooms]);
+
+  const activeStoreRoom = useMemo(
+    () =>
+      effectiveStoreRoomId === 'all'
+        ? null
+        : resolvedStoreRooms.find((r) => r.id === effectiveStoreRoomId) || resolvedStoreRooms[0] || null,
+    [effectiveStoreRoomId, resolvedStoreRooms]
+  );
+
+  const storeRoomNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const room of resolvedStoreRooms) {
+      map[room.id] = room.name;
+    }
+    return map;
+  }, [resolvedStoreRooms]);
+
+  // Add / Rename / Delete Store Room modal & inline state
+  const [showAddRoomModal, setShowAddRoomModal] = useState(false);
+  const [newRoomName, setNewRoomName] = useState('');
+  const [newRoomDesc, setNewRoomDesc] = useState('');
+  const [newRoomSeedMode, setNewRoomSeedMode] = useState<
+    'standard-catalog' | 'copy-from' | 'empty'
+  >('standard-catalog');
+  const [newRoomCopySourceId, setNewRoomCopySourceId] = useState<string>(DEFAULT_STORE_ROOM_ID);
+  const [renamingRoomId, setRenamingRoomId] = useState<string | null>(null);
+  const [renameRoomValue, setRenameRoomValue] = useState('');
+  const [confirmDeleteRoomId, setConfirmDeleteRoomId] = useState<string | null>(null);
+
   // Form state for add / edit
   const [formName, setFormName] = useState('');
+  const [formStoreRoomId, setFormStoreRoomId] = useState<string>(DEFAULT_STORE_ROOM_ID);
   const [formUnit, setFormUnit] = useState<'CCU' | 'SD' | 'General Ward'>('CCU');
   const [formLocation, setFormLocation] = useState('');
   const [formQty, setFormQty] = useState(1);
@@ -178,10 +252,36 @@ export function InventoryModuleView({
   const [formNotes, setFormNotes] = useState('');
   const [formExtraCols, setFormExtraCols] = useState<Record<string, string>>({});
 
-  const categoryItems = useMemo(
+  const allCategoryItems = useMemo(
     () => items.filter((it) => it.categoryId === category.id),
     [items, category.id]
   );
+
+  const storeRoomCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const room of resolvedStoreRooms) {
+      counts[room.id] = 0;
+    }
+    if (!isStore) return counts;
+    const fallbackId = resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID;
+    for (const it of allCategoryItems) {
+      const rid = it.storeRoomId && counts[it.storeRoomId] !== undefined ? it.storeRoomId : fallbackId;
+      counts[rid] = (counts[rid] || 0) + 1;
+    }
+    return counts;
+  }, [allCategoryItems, isStore, resolvedStoreRooms]);
+
+  const categoryItems = useMemo(() => {
+    if (!isStore || effectiveStoreRoomId === 'all') return allCategoryItems;
+    const fallbackId = resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID;
+    return allCategoryItems.filter((it) => {
+      const rid =
+        it.storeRoomId && resolvedStoreRooms.some((r) => r.id === it.storeRoomId)
+          ? it.storeRoomId
+          : fallbackId;
+      return rid === effectiveStoreRoomId;
+    });
+  }, [allCategoryItems, isStore, effectiveStoreRoomId, resolvedStoreRooms]);
 
   const summary = useMemo(() => {
     let expired = 0;
@@ -534,6 +634,11 @@ export function InventoryModuleView({
 
     setEditingItem(null);
     setFormName('');
+    setFormStoreRoomId(
+      effectiveStoreRoomId !== 'all'
+        ? effectiveStoreRoomId
+        : resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID
+    );
     setFormUnit(
       isPrepRoom || isBloodTrolley
         ? defaultPrepUnit
@@ -602,6 +707,9 @@ export function InventoryModuleView({
           : '';
     setEditingItem(item);
     setFormName(item.name);
+    setFormStoreRoomId(
+      item.storeRoomId || resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID
+    );
     setFormUnit(item.unit);
     setFormLocation(item.locationDetail);
     setFormQty(item.quantity);
@@ -657,6 +765,9 @@ export function InventoryModuleView({
 
     const payload: Omit<InventoryItem, 'id'> = {
       categoryId: category.id,
+      storeRoomId: isStore
+        ? formStoreRoomId || resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID
+        : editingItem?.storeRoomId,
       name: formName.trim(),
       unit: category.supportsUnitSplit ? formUnit : isBloodTrolley ? 'CCU' : 'General Ward',
       locationDetail: formLocation.trim() || category.shortLabel,
@@ -1016,22 +1127,221 @@ export function InventoryModuleView({
           </div>
         )}
 
-        {isStore && onUpdateSectionMeta && (
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-end justify-between gap-3">
-            <ReadOnlySurface readOnly={!canEdit}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 max-w-2xl">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                  Ward Number
-                </label>
-                <input
-                  type="text"
-                  value={sectionMeta?.wardNumber || ''}
-                  onChange={(e) => onUpdateSectionMeta({ wardNumber: e.target.value })}
-                  placeholder={wardName || 'e.g., 208 / CCU'}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
-                />
+        {isStore && (
+          <div className="pt-4 border-t border-emerald-100 space-y-3">
+            {/* Store Room Lists Bar (Store 1, Store 2, etc.) */}
+            <div className="rounded-lg border border-emerald-200/80 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/60 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-md bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-emerald-950">Store Room Lists</div>
+                    <div className="text-[11px] text-slate-500">
+                      Switch between store rooms or create separate store checklists (Store 1, Store 2, etc.)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canEdit && activeStoreRoom && renamingRoomId !== activeStoreRoom.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingRoomId(activeStoreRoom.id);
+                        setRenameRoomValue(activeStoreRoom.name);
+                        setConfirmDeleteRoomId(null);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-900 bg-white border border-emerald-200 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      Rename
+                    </button>
+                  )}
+
+                  {canFull &&
+                    activeStoreRoom &&
+                    resolvedStoreRooms.length > 1 &&
+                    onDeleteStoreRoom &&
+                    (confirmDeleteRoomId === activeStoreRoom.id ? (
+                      <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-md px-2 py-1">
+                        <span className="text-[11px] font-medium text-rose-800 whitespace-nowrap">
+                          Delete {activeStoreRoom.name}?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextRoom = resolvedStoreRooms.find(
+                              (r) => r.id !== activeStoreRoom.id
+                            );
+                            onDeleteStoreRoom(activeStoreRoom.id);
+                            setConfirmDeleteRoomId(null);
+                            setSelectedStoreRoomId(nextRoom?.id || 'all');
+                            setStoreSectionFilter('All');
+                          }}
+                          className="px-2 py-0.5 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded cursor-pointer"
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteRoomId(null)}
+                          className="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 rounded cursor-pointer"
+                        >
+                          No
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteRoomId(activeStoreRoom.id);
+                          setRenamingRoomId(null);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Delete
+                      </button>
+                    ))}
+
+                  {canFull && onAddStoreRoom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextNumber = resolvedStoreRooms.length + 1;
+                        setNewRoomName(`Store ${nextNumber}`);
+                        setNewRoomDesc('');
+                        setNewRoomSeedMode('standard-catalog');
+                        const populatedRoom =
+                          resolvedStoreRooms.find((r) => (storeRoomCounts[r.id] || 0) > 0) ||
+                          resolvedStoreRooms[0];
+                        setNewRoomCopySourceId(populatedRoom?.id || DEFAULT_STORE_ROOM_ID);
+                        setShowAddRoomModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      Add Store Room
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {/* Inline Rename Form */}
+              {renamingRoomId && activeStoreRoom && renamingRoomId === activeStoreRoom.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (renameRoomValue.trim() && onRenameStoreRoom) {
+                      onRenameStoreRoom(activeStoreRoom.id, renameRoomValue.trim());
+                    }
+                    setRenamingRoomId(null);
+                  }}
+                  className="flex flex-wrap items-center gap-2 pt-1"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={renameRoomValue}
+                    onChange={(e) => setRenameRoomValue(e.target.value)}
+                    placeholder="Store room name (e.g., Store 2 - Clean Utility)"
+                    className="px-2.5 py-1 text-xs border border-emerald-300 bg-white rounded-md w-64 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Save Name
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRenamingRoomId(null)}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel
+                  </button>
+                </form>
+              )}
+
+              {/* Store Room Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {resolvedStoreRooms.map((room) => {
+                  const isActive = effectiveStoreRoomId === room.id;
+                  const count = storeRoomCounts[room.id] || 0;
+                  return (
+                    <button
+                      key={room.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStoreRoomId(room.id);
+                        setStoreSectionFilter('All');
+                        setRenamingRoomId(null);
+                        setConfirmDeleteRoomId(null);
+                      }}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border transition-all cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                          : 'bg-white text-slate-700 border-emerald-200/80 hover:bg-emerald-50 hover:text-emerald-900'
+                      }`}
+                    >
+                      <span>{room.name}</span>
+                      <span
+                        className={`font-mono tabular-nums text-[11px] ${
+                          isActive ? 'text-emerald-100' : 'text-slate-400'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStoreRoomId('all');
+                    setStoreSectionFilter('All');
+                    setRenamingRoomId(null);
+                    setConfirmDeleteRoomId(null);
+                  }}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md border transition-all cursor-pointer whitespace-nowrap ${
+                    effectiveStoreRoomId === 'all'
+                      ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <span>All Store Rooms</span>
+                  <span
+                    className={`font-mono tabular-nums text-[11px] ${
+                      effectiveStoreRoomId === 'all' ? 'text-slate-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {allCategoryItems.length}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {onUpdateSectionMeta && (
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <ReadOnlySurface readOnly={!canEdit}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 max-w-2xl">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Ward Number
+                    </label>
+                    <input
+                      type="text"
+                      value={sectionMeta?.wardNumber || ''}
+                      onChange={(e) => onUpdateSectionMeta({ wardNumber: e.target.value })}
+                      placeholder={wardName || 'e.g., 208 / CCU'}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    />
+                  </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">Month</label>
                 <input
@@ -1148,6 +1458,8 @@ export function InventoryModuleView({
                 Print Checklist (A4)
               </button>
             </div>
+          </div>
+            )}
           </div>
         )}
 
@@ -1552,23 +1864,89 @@ export function InventoryModuleView({
 
           {/* Categorized Store Section Cards */}
           {groupedStoreSections.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
-              <h3 className="text-sm font-semibold text-slate-900">
-                No items match current filter
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Add an item to this category or clear your search/status filters.
-              </p>
-              {canFull && (
-                <button
-                  type="button"
-                  onClick={() => openAdd()}
-                  className="mt-4 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer"
-                >
-                  Add Entry
-                </button>
-              )}
-            </div>
+            effectiveStoreRoomId !== 'all' && categoryItems.length === 0 ? (
+              <div className="bg-white border border-emerald-200 rounded-xl p-10 text-center space-y-4">
+                <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {activeStoreRoom?.name || 'Store Room'} has no items yet
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
+                    Load the full official hospital Store Checklist into this store room, copy items
+                    from another store room, or start adding items one by one.
+                  </p>
+                </div>
+                {canFull && (
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    {onPopulateStoreRoom && (
+                      <button
+                        type="button"
+                        onClick={() => onPopulateStoreRoom(effectiveStoreRoomId)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors cursor-pointer shadow-sm"
+                      >
+                        <FolderPlus className="w-3.5 h-3.5" />
+                        Load Standard Store Checklist
+                      </button>
+                    )}
+                    {onCopyStoreRoomItems &&
+                      resolvedStoreRooms.some(
+                        (r) => r.id !== effectiveStoreRoomId && (storeRoomCounts[r.id] || 0) > 0
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sourceRoom = resolvedStoreRooms.find(
+                              (r) =>
+                                r.id !== effectiveStoreRoomId && (storeRoomCounts[r.id] || 0) > 0
+                            );
+                            if (sourceRoom) {
+                              onCopyStoreRoomItems(sourceRoom.id, effectiveStoreRoomId);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-md transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          Copy Items from{' '}
+                          {
+                            resolvedStoreRooms.find(
+                              (r) =>
+                                r.id !== effectiveStoreRoomId && (storeRoomCounts[r.id] || 0) > 0
+                            )?.name
+                          }
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => openAdd()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Single Item
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-lg p-12 text-center">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  No items match current filter
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Add an item to this category or clear your search/status filters.
+                </p>
+                {canFull && (
+                  <button
+                    type="button"
+                    onClick={() => openAdd()}
+                    className="mt-4 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer"
+                  >
+                    Add Entry
+                  </button>
+                )}
+              </div>
+            )
           ) : (
             groupedStoreSections.map((section) => {
               const isCollapsed =
@@ -1650,6 +2028,15 @@ export function InventoryModuleView({
 
                                 <td className="py-2.5 px-3 max-w-md">
                                   <div className="font-medium text-slate-900">{item.name}</div>
+                                  {effectiveStoreRoomId === 'all' && (
+                                    <div className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                                      {storeRoomNameMap[
+                                        item.storeRoomId ||
+                                          resolvedStoreRooms[0]?.id ||
+                                          DEFAULT_STORE_ROOM_ID
+                                      ] || 'Store 1'}
+                                    </div>
+                                  )}
                                   {item.notes && (
                                     <div
                                       className="mt-0.5 text-xs text-slate-500 truncate max-w-sm"
@@ -2796,6 +3183,24 @@ export function InventoryModuleView({
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-slate-500">Store Room:</span>
+                <select
+                  value={effectiveStoreRoomId}
+                  onChange={(e) => {
+                    setSelectedStoreRoomId(e.target.value);
+                    setStoreSectionFilter('All');
+                  }}
+                  className="px-2.5 py-1 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                >
+                  {resolvedStoreRooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.name} ({storeRoomCounts[room.id] || 0})
+                    </option>
+                  ))}
+                  <option value="all">All Store Rooms ({allCategoryItems.length})</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium text-slate-500">Print Scope:</span>
                 <select
                   value={storePrintScope}
@@ -2844,6 +3249,7 @@ export function InventoryModuleView({
             meta={sectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
+            storeRoomLabel={activeStoreRoom ? activeStoreRoom.name : 'All Store Rooms'}
             layoutMode={storePrintLayout}
             printScope={storePrintScope}
             nearExpiryMonths={storeNearExpiryMonths}
@@ -3130,23 +3536,41 @@ export function InventoryModuleView({
                   </div>
                 </div>
               ) : isStore ? (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Store Section
-                  </label>
-                  <input
-                    type="text"
-                    list="store-section-options"
-                    value={formLocation}
-                    onChange={(e) => setFormLocation(e.target.value)}
-                    placeholder="e.g., SURGICAL DISPOSABLE"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
-                  />
-                  <datalist id="store-section-options">
-                    {STORE_SECTIONS.map((sec) => (
-                      <option key={sec} value={sec} />
-                    ))}
-                  </datalist>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Store Room
+                    </label>
+                    <select
+                      value={formStoreRoomId}
+                      onChange={(e) => setFormStoreRoomId(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                      {resolvedStoreRooms.map((room) => (
+                        <option key={room.id} value={room.id}>
+                          {room.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Store Section
+                    </label>
+                    <input
+                      type="text"
+                      list="store-section-options"
+                      value={formLocation}
+                      onChange={(e) => setFormLocation(e.target.value)}
+                      placeholder="e.g., SURGICAL DISPOSABLE"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                    <datalist id="store-section-options">
+                      {STORE_SECTIONS.map((sec) => (
+                        <option key={sec} value={sec} />
+                      ))}
+                    </datalist>
+                  </div>
                 </div>
               ) : (
                 <div>
@@ -3475,6 +3899,164 @@ export function InventoryModuleView({
                   className="px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer"
                 >
                   {editingItem ? 'Save Changes' : 'Add Entry'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add New Store Room List Modal */}
+      {isStore && canFull && showAddRoomModal && onAddStoreRoom && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-emerald-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-white">Add Store Room List</h3>
+                <p className="text-xs text-emerald-50/90 mt-0.5">
+                  Create an additional store room checklist (e.g., Store 3, Clean Utility)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddRoomModal(false)}
+                aria-label="Close"
+                className="p-1 text-white/80 hover:text-white hover:bg-white/15 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newRoomName.trim()) return;
+                const createdId = onAddStoreRoom(newRoomName.trim(), {
+                  seedMode: newRoomSeedMode,
+                  sourceRoomId:
+                    newRoomSeedMode === 'copy-from' ? newRoomCopySourceId : undefined,
+                  description: newRoomDesc.trim() || undefined,
+                });
+                setSelectedStoreRoomId(createdId);
+                setStoreSectionFilter('All');
+                setShowAddRoomModal(false);
+              }}
+              className="p-5 space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Store Room Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  placeholder="e.g., Store 3, Clean Utility, Linen Store"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Notes / Location (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={newRoomDesc}
+                  onChange={(e) => setNewRoomDesc(e.target.value)}
+                  placeholder="e.g., Step-Down wing supply room"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-slate-700">
+                  Initial Store Room Items
+                </label>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewRoomSeedMode('standard-catalog')}
+                    className={`w-full px-3 py-2 text-left rounded-md border transition-colors cursor-pointer ${
+                      newRoomSeedMode === 'standard-catalog'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">Load Standard Store Checklist</div>
+                    <div className="text-[11px] text-slate-500">
+                      Includes all official store sections &amp; item codes (quantities reset to 0)
+                    </div>
+                  </button>
+
+                  {resolvedStoreRooms.some((r) => (storeRoomCounts[r.id] || 0) > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setNewRoomSeedMode('copy-from')}
+                      className={`w-full px-3 py-2 text-left rounded-md border transition-colors cursor-pointer ${
+                        newRoomSeedMode === 'copy-from'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">Copy List from Existing Store Room</div>
+                      <div className="text-[11px] text-slate-500">
+                        Duplicates custom items &amp; sections with fresh quantities and expiry dates
+                      </div>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setNewRoomSeedMode('empty')}
+                    className={`w-full px-3 py-2 text-left rounded-md border transition-colors cursor-pointer ${
+                      newRoomSeedMode === 'empty'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">Start Empty List</div>
+                    <div className="text-[11px] text-slate-500">
+                      Create a blank store room list and add items manually
+                    </div>
+                  </button>
+                </div>
+
+                {newRoomSeedMode === 'copy-from' && (
+                  <div className="pt-1">
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Copy Items From
+                    </label>
+                    <select
+                      value={newRoomCopySourceId}
+                      onChange={(e) => setNewRoomCopySourceId(e.target.value)}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                      {resolvedStoreRooms
+                        .filter((r) => (storeRoomCounts[r.id] || 0) > 0)
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} ({storeRoomCounts[r.id] || 0} items)
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddRoomModal(false)}
+                  className="px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md cursor-pointer"
+                >
+                  Create Store Room
                 </button>
               </div>
             </form>

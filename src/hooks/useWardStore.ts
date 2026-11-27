@@ -29,7 +29,11 @@ import {
   DEFAULT_PREP_ROOM_CCU_COMMENTS,
 } from '../data/prepRoomSeed';
 import { createInitialProcedureTrolleyItems } from '../data/procedureTrolleySeed';
-import { createInitialStoreItems } from '../data/storeItemsSeed';
+import {
+  createInitialStoreItems,
+  DEFAULT_STORE_ROOM_ID,
+  DEFAULT_STORE_ROOMS,
+} from '../data/storeItemsSeed';
 import {
   createInitialTransferBagItems,
   createInitialTransferBagMeta,
@@ -70,6 +74,7 @@ import type {
   RoundCheckResult,
   ScheduleTask,
   SectionPeriodMeta,
+  StoreRoomList,
   TicketStatus,
   TransferBagChecklistMeta,
   WardStoreData,
@@ -126,11 +131,36 @@ function migrateLegacyStoreInventory(
     return [...nonStore, ...createInitialStoreItems(today)];
   }
 
-  return inventory.map((it) =>
-    it.categoryId === 'store' && it.locationDetail === 'STATIONARY STORE - GFO - GSS'
-      ? { ...it, locationDetail: 'STATIONARY STORE' }
-      : it
-  );
+  return inventory.map((it) => {
+    if (it.categoryId !== 'store') return it;
+    const normalizedLocation =
+      it.locationDetail === 'STATIONARY STORE - GFO - GSS'
+        ? 'STATIONARY STORE'
+        : it.locationDetail;
+    const normalizedRoom = it.storeRoomId || DEFAULT_STORE_ROOM_ID;
+    if (normalizedLocation === it.locationDetail && normalizedRoom === it.storeRoomId) {
+      return it;
+    }
+    return {
+      ...it,
+      locationDetail: normalizedLocation,
+      storeRoomId: normalizedRoom,
+    };
+  });
+}
+
+function hydrateStoreRooms(raw?: StoreRoomList[]): StoreRoomList[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_STORE_ROOMS.map((room) => ({ ...room }));
+  }
+  const cleaned = raw
+    .filter((room) => room && typeof room.id === 'string' && room.id.trim())
+    .map((room) => ({
+      id: room.id.trim(),
+      name: room.name?.trim() || 'Store Room',
+      description: room.description?.trim() || undefined,
+    }));
+  return cleaned.length > 0 ? cleaned : DEFAULT_STORE_ROOMS.map((room) => ({ ...room }));
 }
 
 function migrateLegacyIvMedsInventory(
@@ -546,6 +576,7 @@ function loadInitialStore(): WardStoreData {
         return {
           ...initial,
           ...parsed,
+          storeRooms: hydrateStoreRooms(parsed.storeRooms),
           inventory: migratedInventory,
           environmentalChecks: migrateLegacyEnvironmentalChecks(parsed.environmentalChecks, today),
           environmentalRoundMeta: hydrateEnvironmentalRoundMeta(
@@ -1732,6 +1763,132 @@ export function useWardStore() {
     }));
   };
 
+  // --- Store Room Lists (Store 1, Store 2, etc.) ---
+  const addStoreRoom = (
+    name: string,
+    options?: {
+      seedMode?: 'empty' | 'standard-catalog' | 'copy-from';
+      sourceRoomId?: string;
+      description?: string;
+    }
+  ): string => {
+    const today = getTodayIso();
+    const trimmedName = name.trim() || 'New Store Room';
+    const newId = `store-room-${Date.now()}`;
+    const seedMode = options?.seedMode || 'empty';
+    const sourceRoomId = options?.sourceRoomId;
+    const description = options?.description?.trim() || undefined;
+
+    setData((prev) => {
+      const existingRooms = hydrateStoreRooms(prev.storeRooms);
+      const nextRooms: StoreRoomList[] = [
+        ...existingRooms,
+        { id: newId, name: trimmedName, description },
+      ];
+
+      let addedItems: InventoryItem[] = [];
+      if (seedMode === 'standard-catalog') {
+        addedItems = createInitialStoreItems(today, newId);
+      } else if (seedMode === 'copy-from' && sourceRoomId) {
+        const sourceItems = prev.inventory.filter(
+          (it) =>
+            it.categoryId === 'store' &&
+            (it.storeRoomId || DEFAULT_STORE_ROOM_ID) === sourceRoomId
+        );
+        addedItems = sourceItems.map((it, idx) => ({
+          ...it,
+          id: `${newId}-copy-${idx + 1}-${Date.now()}`,
+          storeRoomId: newId,
+          quantity: 0,
+          expiryDate: null,
+          secondExpiryDate: null,
+          lastCheckedDate: today,
+          lastCheckedBy: prev.defaultInspector,
+        }));
+      }
+
+      return {
+        ...prev,
+        storeRooms: nextRooms,
+        inventory: addedItems.length > 0 ? [...prev.inventory, ...addedItems] : prev.inventory,
+      };
+    });
+
+    return newId;
+  };
+
+  const renameStoreRoom = (roomId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setData((prev) => ({
+      ...prev,
+      storeRooms: hydrateStoreRooms(prev.storeRooms).map((room) =>
+        room.id === roomId ? { ...room, name: trimmed } : room
+      ),
+    }));
+  };
+
+  const deleteStoreRoom = (roomId: string) => {
+    setData((prev) => {
+      const existingRooms = hydrateStoreRooms(prev.storeRooms);
+      if (existingRooms.length <= 1) return prev;
+      return {
+        ...prev,
+        storeRooms: existingRooms.filter((room) => room.id !== roomId),
+        inventory: prev.inventory.filter(
+          (it) =>
+            !(
+              it.categoryId === 'store' &&
+              (it.storeRoomId || DEFAULT_STORE_ROOM_ID) === roomId
+            )
+        ),
+      };
+    });
+  };
+
+  const populateStoreRoomWithCatalog = (roomId: string) => {
+    const today = getTodayIso();
+    setData((prev) => {
+      const existingInRoom = prev.inventory.filter(
+        (it) =>
+          it.categoryId === 'store' && (it.storeRoomId || DEFAULT_STORE_ROOM_ID) === roomId
+      );
+      if (existingInRoom.length > 0) return prev;
+      const catalogItems = createInitialStoreItems(today, roomId);
+      return {
+        ...prev,
+        inventory: [...prev.inventory, ...catalogItems],
+      };
+    });
+  };
+
+  const copyStoreRoomItems = (sourceRoomId: string, targetRoomId: string) => {
+    if (!sourceRoomId || !targetRoomId || sourceRoomId === targetRoomId) return;
+    const today = getTodayIso();
+    setData((prev) => {
+      const sourceItems = prev.inventory.filter(
+        (it) =>
+          it.categoryId === 'store' && (it.storeRoomId || DEFAULT_STORE_ROOM_ID) === sourceRoomId
+      );
+      if (sourceItems.length === 0) return prev;
+      const stamp = Date.now();
+      const copied = sourceItems.map((it, idx) => ({
+        ...it,
+        id: `${targetRoomId}-copy-${idx + 1}-${stamp}`,
+        storeRoomId: targetRoomId,
+        quantity: 0,
+        expiryDate: null,
+        secondExpiryDate: null,
+        lastCheckedDate: today,
+        lastCheckedBy: prev.defaultInspector,
+      }));
+      return {
+        ...prev,
+        inventory: [...prev.inventory, ...copied],
+      };
+    });
+  };
+
   // --- Backup & Reset ---
   const importBackupData = (imported: WardStoreData) => {
     const initial = createInitialWardData();
@@ -1816,6 +1973,7 @@ export function useWardStore() {
       },
       ivMedsAuditMeta: hydrateIvMedsAuditMeta(imported.ivMedsAuditMeta, today),
       sectionMeta: hydrateSectionMeta(imported.sectionMeta, today),
+      storeRooms: hydrateStoreRooms(imported.storeRooms),
       lastBackupDate: today,
     });
   };
@@ -1878,6 +2036,11 @@ export function useWardStore() {
     updateIvMedsAuditMeta,
     updateSectionMeta,
     resyncIvMedsFromForms,
+    addStoreRoom,
+    renameStoreRoom,
+    deleteStoreRoom,
+    populateStoreRoomWithCatalog,
+    copyStoreRoomItems,
     importBackupData,
     markBackupDone,
     resetToInitialData,

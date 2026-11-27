@@ -7,6 +7,8 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Wind,
+  Wrench,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PermissionLevel } from '../types/auth';
@@ -142,30 +144,37 @@ export function OverviewScheduleView({
   return (
     <div className="space-y-6">
       <ReadOnlyBanner permission={permission} sectionLabel="Weekly & Monthly Tasks" />
-      {/* Top 4-Metric Ward Readiness Strip */}
+      {/* Top 4-Metric Colorful Ward Readiness Strip */}
       <section
         aria-label="Ward Maintenance Summary"
-        className="bg-white border border-slate-200 rounded-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <button
           type="button"
           onClick={() => setFreqFilter('attention')}
-          className="p-5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+          className="p-5 text-left rounded-xl border border-rose-200/90 bg-gradient-to-br from-rose-50 via-white to-orange-50/70 hover:border-rose-300 hover:shadow-md transition-all cursor-pointer shadow-sm"
         >
-          <div className="text-xs font-medium text-slate-500">Overdue &amp; Follow-Up Tasks</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-rose-800">
+              Overdue &amp; Follow-Up Tasks
+            </div>
+            <span className="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between">
             <span
-              className={`text-2xl font-semibold font-mono tabular-nums ${
-                dueOrOverdueCount > 0 ? 'text-rose-700' : 'text-slate-900'
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                dueOrOverdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'
               }`}
             >
               {dueOrOverdueCount}
             </span>
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span className="text-xs text-rose-700/80 font-medium tabular-nums">
               of {tasks.length} total
             </span>
           </div>
-          <div className="mt-1 text-xs text-slate-600">
+          <div className="mt-1.5 text-xs text-slate-600">
             Weekly &amp; monthly schedule items
           </div>
         </button>
@@ -174,22 +183,33 @@ export function OverviewScheduleView({
           type="button"
           disabled={!canNavigateBloodTrolley}
           onClick={() => canNavigateBloodTrolley && onNavigate('inv:blood-trolley')}
-          className="p-5 text-left hover:bg-slate-50 disabled:hover:bg-white disabled:cursor-default transition-colors cursor-pointer"
+          className="p-5 text-left rounded-xl border border-amber-200/90 bg-gradient-to-br from-amber-50 via-white to-yellow-50/70 hover:border-amber-300 hover:shadow-md disabled:hover:shadow-sm disabled:cursor-default transition-all cursor-pointer shadow-sm"
         >
-          <div className="text-xs font-medium text-slate-500">Expired / Expiring &le; 30d</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-amber-900">
+              Expired / Expiring &le; 30d
+            </div>
+            <span className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Clock className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between">
             <span
-              className={`text-2xl font-semibold font-mono tabular-nums ${
-                expiredCount > 0 ? 'text-rose-700' : expiringCount > 0 ? 'text-amber-700' : 'text-emerald-700'
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                expiredCount > 0
+                  ? 'text-rose-700'
+                  : expiringCount > 0
+                    ? 'text-amber-700'
+                    : 'text-emerald-700'
               }`}
             >
               {expiredCount + expiringCount}
             </span>
-            <span className="text-xs text-slate-500 font-mono tabular-nums">
+            <span className="text-xs text-amber-800/80 font-mono font-medium tabular-nums">
               {expiredCount} expired · {expiringCount} soon
             </span>
           </div>
-          <div className="mt-1 text-xs text-slate-600">
+          <div className="mt-1.5 text-xs text-slate-600">
             Stores, trolleys, IV meds &amp; transfer bag
           </div>
         </button>
@@ -198,22 +218,27 @@ export function OverviewScheduleView({
           type="button"
           disabled={!canNavigateOxygen}
           onClick={() => canNavigateOxygen && onNavigate('oxygen')}
-          className="p-5 text-left hover:bg-slate-50 disabled:hover:bg-white disabled:cursor-default transition-colors cursor-pointer"
+          className="p-5 text-left rounded-xl border border-sky-200/90 bg-gradient-to-br from-sky-50 via-white to-cyan-50/70 hover:border-sky-300 hover:shadow-md disabled:hover:shadow-sm disabled:cursor-default transition-all cursor-pointer shadow-sm"
         >
-          <div className="text-xs font-medium text-slate-500">Oxygen Cylinder Alerts</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-sky-900">Oxygen Cylinder Alerts</div>
+            <span className="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Wind className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between">
             <span
-              className={`text-2xl font-semibold font-mono tabular-nums ${
-                criticalOxygenCount > 0 ? 'text-rose-700' : 'text-emerald-700'
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                criticalOxygenCount > 0 ? 'text-rose-700' : 'text-sky-700'
               }`}
             >
               {criticalOxygenCount}
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-sky-800/80 font-medium">
               {criticalOxygenCount > 0 ? 'Below 500 PSI' : 'All cylinders ready'}
             </span>
           </div>
-          <div className="mt-1 text-xs text-slate-600">
+          <div className="mt-1.5 text-xs text-slate-600">
             Weekly cylinder pressure &amp; valve tool
           </div>
         </button>
@@ -222,32 +247,37 @@ export function OverviewScheduleView({
           type="button"
           disabled={!canNavigateMaintenance}
           onClick={() => canNavigateMaintenance && onNavigate('maintenance')}
-          className="p-5 text-left hover:bg-slate-50 disabled:hover:bg-white disabled:cursor-default transition-colors cursor-pointer"
+          className="p-5 text-left rounded-xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50 via-white to-violet-50/70 hover:border-indigo-300 hover:shadow-md disabled:hover:shadow-sm disabled:cursor-default transition-all cursor-pointer shadow-sm"
         >
-          <div className="text-xs font-medium text-slate-500">Open Maintenance Tickets</div>
-          <div className="mt-1.5 flex items-baseline justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold text-indigo-900">Open Maintenance Tickets</div>
+            <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <Wrench className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between">
             <span
-              className={`text-2xl font-semibold font-mono tabular-nums ${
-                openTicketsCount > 0 ? 'text-amber-700' : 'text-slate-900'
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                openTicketsCount > 0 ? 'text-indigo-700' : 'text-emerald-700'
               }`}
             >
               {openTicketsCount}
             </span>
-            <span className="text-xs text-slate-500">Biomed, Fire &amp; HVAC</span>
+            <span className="text-xs text-indigo-800/80 font-medium">Biomed, Fire &amp; HVAC</span>
           </div>
-          <div className="mt-1 text-xs text-slate-600">
+          <div className="mt-1.5 text-xs text-slate-600">
             Equipment &amp; environmental follow-ups
           </div>
         </button>
       </section>
 
       {/* Main Maintenance Schedule Workspace */}
-      <section className="bg-white border border-slate-200 rounded-lg">
+      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {/* Toolbar */}
-        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 border-b border-teal-100 bg-gradient-to-r from-teal-50/50 via-white to-cyan-50/40 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             {/* Frequency Segmented Filter */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-teal-50/90 border border-teal-200/70 rounded-lg">
               {(
                 [
                   { id: 'all', label: 'All Tasks' },
@@ -260,10 +290,10 @@ export function OverviewScheduleView({
                   key={tab.id}
                   type="button"
                   onClick={() => setFreqFilter(tab.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     freqFilter === tab.id
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-teal-600 text-white shadow-sm'
+                      : 'text-teal-900/75 hover:text-teal-950 hover:bg-white/70'
                   }`}
                 >
                   {tab.label}
@@ -369,11 +399,25 @@ export function OverviewScheduleView({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap text-xs text-slate-700 font-medium capitalize">
+                      <td
+                        className={`py-3 px-3 whitespace-nowrap text-xs font-semibold capitalize ${
+                          task.frequency === 'weekly' ? 'text-indigo-700' : 'text-violet-700'
+                        }`}
+                      >
                         {task.frequency}
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap text-xs text-slate-700">
+                      <td
+                        className={`py-3 px-3 whitespace-nowrap text-xs font-medium ${
+                          task.unit === 'CCU'
+                            ? 'text-rose-700'
+                            : task.unit === 'SD'
+                              ? 'text-sky-700'
+                              : task.unit === 'General Ward'
+                                ? 'text-emerald-700'
+                                : 'text-teal-700'
+                        }`}
+                      >
                         {task.unit}
                       </td>
 
@@ -468,11 +512,11 @@ export function OverviewScheduleView({
 
       {/* Complete / Log Task Check Modal */}
       {completingTask && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg shadow-lg">
-            <div className="px-5 py-4 border-b border-slate-200">
-              <h3 className="text-base font-semibold text-slate-900">Log Maintenance Check</h3>
-              <p className="text-xs text-slate-500 mt-0.5">{completingTask.title}</p>
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-teal-200 rounded-xl w-full max-w-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-teal-600 to-cyan-600 text-white">
+              <h3 className="text-base font-semibold text-white">Log Maintenance Check</h3>
+              <p className="text-xs text-cyan-50/90 mt-0.5">{completingTask.title}</p>
             </div>
             <form onSubmit={handleConfirmComplete} className="p-5 space-y-4">
               <div>
@@ -559,11 +603,11 @@ export function OverviewScheduleView({
 
       {/* Add Schedule Task Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg shadow-lg">
-            <div className="px-5 py-4 border-b border-slate-200">
-              <h3 className="text-base font-semibold text-slate-900">New Scheduled Maintenance Task</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-teal-200 rounded-xl w-full max-w-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-teal-600 to-cyan-600 text-white">
+              <h3 className="text-base font-semibold text-white">New Scheduled Maintenance Task</h3>
+              <p className="text-xs text-cyan-50/90 mt-0.5">
                 Add a recurring weekly or monthly ward checklist task
               </p>
             </div>

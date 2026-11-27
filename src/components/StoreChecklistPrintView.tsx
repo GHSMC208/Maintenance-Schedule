@@ -20,6 +20,7 @@ interface StoreChecklistPrintViewProps {
   meta?: SectionPeriodMeta;
   wardName: string;
   defaultInspector: string;
+  storeRoomLabel?: string;
   layoutMode?: StorePrintLayoutMode;
   printScope?: StorePrintScope;
   nearExpiryMonths?: 1 | 3 | 6;
@@ -223,6 +224,7 @@ export function StoreChecklistPrintView({
   meta,
   wardName,
   defaultInspector,
+  storeRoomLabel,
   layoutMode = 'two-per-sheet',
   printScope = 'all',
   nearExpiryMonths = 3,
@@ -243,9 +245,10 @@ export function StoreChecklistPrintView({
   const isNearExpiryOnly = printScope === 'near-expiry';
   const windowLabel =
     nearExpiryMonths === 1 ? '≤ 1 Month' : nearExpiryMonths === 6 ? '≤ 6 Months' : '≤ 3 Months';
+  const roomSuffix = storeRoomLabel?.trim() ? ` (${storeRoomLabel.trim()})` : '';
   const docTitle = isNearExpiryOnly
-    ? `Monthly Store checklist — Near Expiry & Expired Items (${windowLabel})`
-    : 'Monthly Store checklist';
+    ? `Monthly Store checklist${roomSuffix} — Near Expiry & Expired Items (${windowLabel})`
+    : `Monthly Store checklist${roomSuffix}`;
 
   // Group Store Items by official Store Categories in exact PDF order
   const grouped = new Map<string, InventoryItem[]>();

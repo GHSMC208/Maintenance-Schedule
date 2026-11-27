@@ -21,7 +21,7 @@ import {
   DEFAULT_PREP_ROOM_CCU_COMMENTS,
 } from './prepRoomSeed';
 import { createInitialProcedureTrolleyItems } from './procedureTrolleySeed';
-import { createInitialStoreItems } from './storeItemsSeed';
+import { createInitialStoreItems, DEFAULT_STORE_ROOMS } from './storeItemsSeed';
 import {
   createInitialTransferBagItems,
   createInitialTransferBagMeta,
@@ -268,6 +268,7 @@ export function createInitialWardData(): WardStoreData {
     wardName: 'Cardiac Care (CCU) & Step-Down (SD) Ward',
     defaultInspector: 'RN Sara Al-Mansoor',
     customCategories: [],
+    storeRooms: DEFAULT_STORE_ROOMS.map((room) => ({ ...room })),
     crashCarts,
     pharmacyForms,
     transferBagMeta: createInitialTransferBagMeta(today),

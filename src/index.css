@@ -31,6 +31,181 @@
   opacity: 0.85;
 }
 
+/* Vibrant color-coded clinical module themes (screen-only; never affects print sheets) */
+@media screen {
+  [data-module-theme='teal'] {
+    --mod-accent: #0d9488;
+    --mod-accent-hover: #0f766e;
+    --mod-tint: #f0fdfa;
+    --mod-tint-strong: #ccfbf1;
+    --mod-border: #99f6e4;
+    --mod-head-bg: #f0fdfa;
+    --mod-head-text: #115e59;
+    --mod-hover-row: rgba(240, 253, 250, 0.72);
+  }
+
+  [data-module-theme='rose'] {
+    --mod-accent: #e11d48;
+    --mod-accent-hover: #be123c;
+    --mod-tint: #fff1f2;
+    --mod-tint-strong: #ffe4e6;
+    --mod-border: #fecdd3;
+    --mod-head-bg: #fff1f2;
+    --mod-head-text: #9f1239;
+    --mod-hover-row: rgba(255, 241, 242, 0.72);
+  }
+
+  [data-module-theme='indigo'] {
+    --mod-accent: #4f46e5;
+    --mod-accent-hover: #4338ca;
+    --mod-tint: #eef2ff;
+    --mod-tint-strong: #e0e7ff;
+    --mod-border: #c7d2fe;
+    --mod-head-bg: #eef2ff;
+    --mod-head-text: #3730a3;
+    --mod-hover-row: rgba(238, 242, 255, 0.72);
+  }
+
+  [data-module-theme='orange'] {
+    --mod-accent: #ea580c;
+    --mod-accent-hover: #c2410c;
+    --mod-tint: #fff7ed;
+    --mod-tint-strong: #ffedd5;
+    --mod-border: #fed7aa;
+    --mod-head-bg: #fff7ed;
+    --mod-head-text: #9a3412;
+    --mod-hover-row: rgba(255, 247, 237, 0.72);
+  }
+
+  [data-module-theme='sky'] {
+    --mod-accent: #0284c7;
+    --mod-accent-hover: #0369a1;
+    --mod-tint: #f0f9ff;
+    --mod-tint-strong: #e0f2fe;
+    --mod-border: #bae6fd;
+    --mod-head-bg: #f0f9ff;
+    --mod-head-text: #075985;
+    --mod-hover-row: rgba(240, 249, 255, 0.75);
+  }
+
+  [data-module-theme='amber'] {
+    --mod-accent: #d97706;
+    --mod-accent-hover: #b45309;
+    --mod-tint: #fffbeb;
+    --mod-tint-strong: #fef3c7;
+    --mod-border: #fde68a;
+    --mod-head-bg: #fffbeb;
+    --mod-head-text: #92400e;
+    --mod-hover-row: rgba(255, 251, 235, 0.75);
+  }
+
+  [data-module-theme='blue'] {
+    --mod-accent: #2563eb;
+    --mod-accent-hover: #1d4ed8;
+    --mod-tint: #eff6ff;
+    --mod-tint-strong: #dbeafe;
+    --mod-border: #bfdbfe;
+    --mod-head-bg: #eff6ff;
+    --mod-head-text: #1e40af;
+    --mod-hover-row: rgba(239, 246, 255, 0.75);
+  }
+
+  [data-module-theme='emerald'] {
+    --mod-accent: #059669;
+    --mod-accent-hover: #047857;
+    --mod-tint: #ecfdf5;
+    --mod-tint-strong: #d1fae5;
+    --mod-border: #a7f3d0;
+    --mod-head-bg: #ecfdf5;
+    --mod-head-text: #065f46;
+    --mod-hover-row: rgba(236, 253, 245, 0.75);
+  }
+
+  [data-module-theme='violet'] {
+    --mod-accent: #7c3aed;
+    --mod-accent-hover: #6d28d9;
+    --mod-tint: #f5f3ff;
+    --mod-tint-strong: #ede9fe;
+    --mod-border: #ddd6fe;
+    --mod-head-bg: #f5f3ff;
+    --mod-head-text: #5b21b6;
+    --mod-hover-row: rgba(245, 243, 255, 0.75);
+  }
+
+  [data-module-theme='red'] {
+    --mod-accent: #dc2626;
+    --mod-accent-hover: #b91c1c;
+    --mod-tint: #fef2f2;
+    --mod-tint-strong: #fee2e2;
+    --mod-border: #fecaca;
+    --mod-head-bg: #fef2f2;
+    --mod-head-text: #991b1b;
+    --mod-hover-row: rgba(254, 242, 242, 0.75);
+  }
+
+  [data-module-theme='fuchsia'] {
+    --mod-accent: #c026d3;
+    --mod-accent-hover: #a21caf;
+    --mod-tint: #fdf4ff;
+    --mod-tint-strong: #fae8ff;
+    --mod-border: #f5d0fe;
+    --mod-head-bg: #fdf4ff;
+    --mod-head-text: #86198f;
+    --mod-hover-row: rgba(253, 244, 255, 0.75);
+  }
+
+  [data-module-theme='cyan'] {
+    --mod-accent: #0891b2;
+    --mod-accent-hover: #0e7490;
+    --mod-tint: #ecfeff;
+    --mod-tint-strong: #cffafe;
+    --mod-border: #a5f3fc;
+    --mod-head-bg: #ecfeff;
+    --mod-head-text: #155e75;
+    --mod-hover-row: rgba(236, 254, 255, 0.75);
+  }
+
+  /* Harmonize non-print workspace cards, table headers, hover rows, and primary buttons */
+  [data-module-theme] main section.bg-white.border-slate-200:not(.appendix2-sheet):not(.appendix2-page):not(.pharmacy-page-landscape):not(.pharmacy-page-portrait):not(.store-compact-page):not(.store-portrait-page) {
+    border-color: var(--mod-border);
+    box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  }
+
+  [data-module-theme] main table:not(.appendix2-sheet table):not(.pharmacy-page-landscape table):not(.pharmacy-page-portrait table):not(.store-compact-page table):not(.store-portrait-page table) thead tr {
+    background-color: var(--mod-head-bg);
+    color: var(--mod-head-text);
+    border-bottom-color: var(--mod-border);
+  }
+
+  [data-module-theme] main table:not(.appendix2-sheet table):not(.pharmacy-page-landscape table):not(.pharmacy-page-portrait table):not(.store-compact-page table):not(.store-portrait-page table) thead th {
+    color: var(--mod-head-text);
+    font-weight: 600;
+  }
+
+  [data-module-theme] main table:not(.appendix2-sheet table):not(.pharmacy-page-landscape table):not(.pharmacy-page-portrait table):not(.store-compact-page table):not(.store-portrait-page table) tbody tr:hover {
+    background-color: var(--mod-hover-row);
+  }
+
+  [data-module-theme] main button.bg-teal-700 {
+    background-color: var(--mod-accent);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  }
+
+  [data-module-theme] main button.bg-teal-700:hover {
+    background-color: var(--mod-accent-hover);
+  }
+
+  [data-module-theme] main button.bg-teal-50.text-teal-800 {
+    background-color: var(--mod-tint);
+    color: var(--mod-head-text);
+    border: 1px solid var(--mod-border);
+  }
+
+  [data-module-theme] main button.bg-teal-50.text-teal-800:hover {
+    background-color: var(--mod-tint-strong);
+  }
+}
+
 /* Official Appendix 2 Crash Cart Form Print Styles */
 .appendix2-sheet {
   font-family: "Times New Roman", Times, Georgia, serif;

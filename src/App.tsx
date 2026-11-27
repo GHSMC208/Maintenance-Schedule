@@ -23,6 +23,7 @@ import {
   getTodayIso,
   isItemAttentionNeeded,
 } from './utils/dateUtils';
+import { getNavTheme } from './utils/moduleTheme';
 
 export default function App() {
   const {
@@ -75,6 +76,11 @@ export default function App() {
     updateIvMedsAuditMeta,
     updateSectionMeta,
     resyncIvMedsFromForms,
+    addStoreRoom,
+    renameStoreRoom,
+    deleteStoreRoom,
+    populateStoreRoomWithCatalog,
+    copyStoreRoomItems,
     importBackupData,
     markBackupDone,
     resetToInitialData,
@@ -179,9 +185,14 @@ export default function App() {
     setActiveNav(`inv:${createdId}`);
   };
 
+  const activeTheme = useMemo(() => getNavTheme(activeNav), [activeNav]);
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="app-shell-root min-h-screen flex bg-slate-50 text-slate-900">
+      <div
+        data-module-theme={activeTheme.key}
+        className={`app-shell-root min-h-screen flex ${activeTheme.canvasGradient} text-slate-900 transition-colors duration-300`}
+      >
         {/* Desktop Sidebar */}
         <div className="no-print hidden lg:block shrink-0">
           <Sidebar
@@ -238,42 +249,53 @@ export default function App() {
         {/* Main Workspace */}
         <div className="app-shell-main-wrap flex-1 min-w-0 flex flex-col">
           {/* Top Header Bar */}
-          <header className="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-8 sticky top-0 z-30">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                aria-label="Open navigation"
-                onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded-md hover:bg-slate-100"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <div className="flex items-center gap-2 text-sm min-w-0">
-                <span className="text-slate-500 whitespace-nowrap hidden sm:inline">
-                  Ward Operations
-                </span>
-                <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
-                  /
-                </span>
-                <h1 className="font-semibold text-slate-900 truncate">{breadcrumbTitle}</h1>
+          <header
+            className={`border-b sticky top-0 z-30 backdrop-blur ${activeTheme.headerTint}`}
+          >
+            <div className="h-[3px] w-full bg-gradient-to-r from-teal-500 via-sky-500 via-indigo-500 via-amber-500 to-rose-500" />
+            <div className="h-14 px-6 flex items-center justify-between gap-8">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  aria-label="Open navigation"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded-md hover:bg-white/80"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+                <div className="flex items-center gap-2 text-sm min-w-0">
+                  <span
+                    className={`font-medium whitespace-nowrap hidden sm:inline ${activeTheme.accentText}`}
+                  >
+                    Ward Operations
+                  </span>
+                  <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
+                    /
+                  </span>
+                  <h1 className="font-semibold text-slate-900 truncate">{breadcrumbTitle}</h1>
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-6 shrink-0">
-              <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap">
-                <span className="font-mono tabular-nums">{formatShortDate(today)}</span>
-                <span aria-hidden="true">·</span>
-                <span>{data.defaultInspector}</span>
+              <div className="flex items-center gap-5 shrink-0">
+                <div className="hidden md:flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap">
+                  <span className={`font-mono tabular-nums font-medium ${activeTheme.accentText}`}>
+                    {formatShortDate(today)}
+                  </span>
+                  <span className="text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-medium text-slate-700">{data.defaultInspector}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${activeTheme.primaryBtn}`}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Reports &amp; Backup
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setReportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-teal-700" />
-                Reports &amp; Backup
-              </button>
             </div>
           </header>
 
@@ -361,6 +383,12 @@ export default function App() {
                 onUpdateTransferBagMeta={updateTransferBagMeta}
                 sectionMeta={data.sectionMeta?.[activeCategory.id]}
                 onUpdateSectionMeta={(patch) => updateSectionMeta(activeCategory.id, patch)}
+                storeRooms={data.storeRooms}
+                onAddStoreRoom={addStoreRoom}
+                onRenameStoreRoom={renameStoreRoom}
+                onDeleteStoreRoom={deleteStoreRoom}
+                onPopulateStoreRoom={populateStoreRoomWithCatalog}
+                onCopyStoreRoomItems={copyStoreRoomItems}
                 onAddItem={addInventoryItem}
                 onUpdateItem={updateInventoryItem}
                 onDeleteItem={deleteInventoryItem}
@@ -450,13 +478,13 @@ export default function App() {
 
         {/* Add Custom Ward Area Modal */}
         {showNewCategoryModal && (
-          <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-            <div className="bg-white border border-slate-200 rounded-lg w-full max-w-md shadow-lg">
-              <div className="px-5 py-4 border-b border-slate-200">
-                <h3 className="text-base font-semibold text-slate-900">
+          <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+            <div className="bg-white border border-teal-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+              <div className="px-5 py-4 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 text-white">
+                <h3 className="text-base font-semibold text-white">
                   Add Custom Inventory Area
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-cyan-50/90 mt-0.5">
                   Create an extra ward trolley, cabinet, or stock category
                 </p>
               </div>
