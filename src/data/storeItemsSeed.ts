@@ -20,14 +20,14 @@ export const STORE_SECTIONS = [
 
 export type StoreSectionName = (typeof STORE_SECTIONS)[number];
 
-interface StoreSeedTuple {
+export interface StoreSeedTuple {
   section: StoreSectionName;
   description: string;
   itemCode: string;
   otherCode?: string;
 }
 
-const RAW_STORE_CHECKLIST_ITEMS: StoreSeedTuple[] = [
+export const RAW_STORE_CHECKLIST_ITEMS: StoreSeedTuple[] = [
   // ================= SURGICAL DISPOSABLE =================
   { section: 'SURGICAL DISPOSABLE', description: 'Sterile Gloves S', itemCode: '22J55-60-07011' },
   { section: 'SURGICAL DISPOSABLE', description: 'Sterile Gloves M', itemCode: '22J55-60-07021' },

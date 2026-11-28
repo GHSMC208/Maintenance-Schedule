@@ -10,6 +10,7 @@ import {
   Eye,
   FileEdit,
   FolderPlus,
+  ListChecks,
   Minus,
   Pencil,
   Plus,
@@ -67,6 +68,7 @@ import {
 import { PrepRoomPrintView, type PrepRoomPrintScope } from './PrepRoomPrintView';
 import { ProcedureTrolleyPrintView } from './ProcedureTrolleyPrintView';
 import { ReadOnlyBanner, ReadOnlySurface } from './ReadOnlyBanner';
+import { StoreCatalogPickerModal } from './StoreCatalogPickerModal';
 import {
   StoreChecklistPrintView,
   type StorePrintLayoutMode,
@@ -96,6 +98,7 @@ interface InventoryModuleViewProps {
   onPopulateStoreRoom?: (roomId: string) => void;
   onCopyStoreRoomItems?: (sourceRoomId: string, targetRoomId: string) => void;
   onAddItem: (item: Omit<InventoryItem, 'id'>) => void;
+  onAddMultipleItems?: (items: Omit<InventoryItem, 'id'>[]) => void;
   onUpdateItem: (itemId: string, patch: Partial<InventoryItem>) => void;
   onDeleteItem: (itemId: string) => void;
   onVerifyItem: (itemId: string, inspector: string) => void;
@@ -130,6 +133,7 @@ export function InventoryModuleView({
   onPopulateStoreRoom,
   onCopyStoreRoomItems,
   onAddItem,
+  onAddMultipleItems,
   onUpdateItem,
   onDeleteItem,
   onVerifyItem,
@@ -227,12 +231,27 @@ export function InventoryModuleView({
   const [newRoomName, setNewRoomName] = useState('');
   const [newRoomDesc, setNewRoomDesc] = useState('');
   const [newRoomSeedMode, setNewRoomSeedMode] = useState<
-    'standard-catalog' | 'copy-from' | 'empty'
-  >('standard-catalog');
+    'standard-catalog' | 'pick-from-list' | 'copy-from' | 'empty'
+  >('pick-from-list');
   const [newRoomCopySourceId, setNewRoomCopySourceId] = useState<string>(DEFAULT_STORE_ROOM_ID);
   const [renamingRoomId, setRenamingRoomId] = useState<string | null>(null);
   const [renameRoomValue, setRenameRoomValue] = useState('');
   const [confirmDeleteRoomId, setConfirmDeleteRoomId] = useState<string | null>(null);
+  const [showCatalogPicker, setShowCatalogPicker] = useState(false);
+  const [catalogPickerTargetRoomId, setCatalogPickerTargetRoomId] = useState<string>(
+    DEFAULT_STORE_ROOM_ID
+  );
+
+  const openCatalogPicker = (roomId?: string) => {
+    const resolvedTarget =
+      roomId && roomId !== 'all'
+        ? roomId
+        : effectiveStoreRoomId !== 'all'
+          ? effectiveStoreRoomId
+          : resolvedStoreRooms[0]?.id || DEFAULT_STORE_ROOM_ID;
+    setCatalogPickerTargetRoomId(resolvedTarget);
+    setShowCatalogPicker(true);
+  };
 
   // Form state for add / edit
   const [formName, setFormName] = useState('');
@@ -1213,7 +1232,7 @@ export function InventoryModuleView({
                         const nextNumber = resolvedStoreRooms.length + 1;
                         setNewRoomName(`Store ${nextNumber}`);
                         setNewRoomDesc('');
-                        setNewRoomSeedMode('standard-catalog');
+                        setNewRoomSeedMode('pick-from-list');
                         const populatedRoom =
                           resolvedStoreRooms.find((r) => (storeRoomCounts[r.id] || 0) > 0) ||
                           resolvedStoreRooms[0];
@@ -1849,14 +1868,24 @@ export function InventoryModuleView({
                 </div>
 
                 {canFull && (
-                  <button
-                    type="button"
-                    onClick={() => openAdd()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Item
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openCatalogPicker()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <ListChecks className="w-3.5 h-3.5 text-emerald-700" />
+                      Pick from Full List
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAdd()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Item
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1874,17 +1903,25 @@ export function InventoryModuleView({
                     {activeStoreRoom?.name || 'Store Room'} has no items yet
                   </h3>
                   <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                    Load the full official hospital Store Checklist into this store room, copy items
-                    from another store room, or start adding items one by one.
+                    Pick specific items from the full store list, load the entire hospital Store
+                    Checklist, copy items from another store room, or add a custom item.
                   </p>
                 </div>
                 {canFull && (
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openCatalogPicker(effectiveStoreRoomId)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors cursor-pointer shadow-sm"
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                      Pick Items from Full List
+                    </button>
                     {onPopulateStoreRoom && (
                       <button
                         type="button"
                         onClick={() => onPopulateStoreRoom(effectiveStoreRoomId)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors cursor-pointer shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-md transition-colors cursor-pointer"
                       >
                         <FolderPlus className="w-3.5 h-3.5" />
                         Load Standard Store Checklist
@@ -3425,11 +3462,24 @@ export function InventoryModuleView({
       {/* Add / Edit Item Modal */}
       {(canEdit || canFull) && showAddModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg shadow-lg">
-            <div className="px-5 py-4 border-b border-slate-200">
+          <div className="bg-white border border-slate-200 rounded-lg w-full max-w-lg shadow-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
               <h3 className="text-base font-semibold text-slate-900">
                 {editingItem ? 'Edit Entry' : `Add ${category.shortLabel} Entry`}
               </h3>
+              {isStore && !editingItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddModal(false);
+                    openCatalogPicker(formStoreRoomId);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-emerald-700" />
+                  Pick from Full List
+                </button>
+              )}
             </div>
             <form onSubmit={handleSaveForm} className="p-5 space-y-4">
               <div>
@@ -3930,8 +3980,9 @@ export function InventoryModuleView({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!newRoomName.trim()) return;
+                const shouldOpenPicker = newRoomSeedMode === 'pick-from-list';
                 const createdId = onAddStoreRoom(newRoomName.trim(), {
-                  seedMode: newRoomSeedMode,
+                  seedMode: shouldOpenPicker ? 'empty' : newRoomSeedMode,
                   sourceRoomId:
                     newRoomSeedMode === 'copy-from' ? newRoomCopySourceId : undefined,
                   description: newRoomDesc.trim() || undefined,
@@ -3939,6 +3990,9 @@ export function InventoryModuleView({
                 setSelectedStoreRoomId(createdId);
                 setStoreSectionFilter('All');
                 setShowAddRoomModal(false);
+                if (shouldOpenPicker) {
+                  openCatalogPicker(createdId);
+                }
               }}
               className="p-5 space-y-4"
             >
@@ -3974,6 +4028,21 @@ export function InventoryModuleView({
                   Initial Store Room Items
                 </label>
                 <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewRoomSeedMode('pick-from-list')}
+                    className={`w-full px-3 py-2 text-left rounded-md border transition-colors cursor-pointer ${
+                      newRoomSeedMode === 'pick-from-list'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">Pick Specific Items from Full List</div>
+                    <div className="text-[11px] text-slate-500">
+                      Creates the store room and lets you check only the items stored in it
+                    </div>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setNewRoomSeedMode('standard-catalog')}
@@ -4056,12 +4125,34 @@ export function InventoryModuleView({
                   type="submit"
                   className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-md cursor-pointer"
                 >
-                  Create Store Room
+                  {newRoomSeedMode === 'pick-from-list' ? 'Create & Pick Items' : 'Create Store Room'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* Full Store Catalog Multi-Select Picker Modal */}
+      {isStore && canFull && showCatalogPicker && (
+        <StoreCatalogPickerModal
+          key={`${catalogPickerTargetRoomId}-${showCatalogPicker ? 'open' : 'closed'}`}
+          open={showCatalogPicker}
+          onClose={() => setShowCatalogPicker(false)}
+          storeRooms={resolvedStoreRooms}
+          initialTargetRoomId={catalogPickerTargetRoomId}
+          allStoreItems={allCategoryItems}
+          defaultInspector={defaultInspector}
+          onAddSelectedItems={(pickedItems, targetRoomId) => {
+            if (onAddMultipleItems) {
+              onAddMultipleItems(pickedItems);
+            } else {
+              pickedItems.forEach((it) => onAddItem(it));
+            }
+            setSelectedStoreRoomId(targetRoomId);
+            setStoreSectionFilter('All');
+          }}
+        />
       )}
     </div>
   );

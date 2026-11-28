@@ -36,6 +36,7 @@ export default function App() {
     deleteTask,
     addCustomCategory,
     addInventoryItem,
+    addMultipleInventoryItems,
     updateInventoryItem,
     deleteInventoryItem,
     verifyInventoryItem,
@@ -390,6 +391,7 @@ export default function App() {
                 onPopulateStoreRoom={populateStoreRoomWithCatalog}
                 onCopyStoreRoomItems={copyStoreRoomItems}
                 onAddItem={addInventoryItem}
+                onAddMultipleItems={addMultipleInventoryItems}
                 onUpdateItem={updateInventoryItem}
                 onDeleteItem={deleteInventoryItem}
                 onVerifyItem={verifyInventoryItem}

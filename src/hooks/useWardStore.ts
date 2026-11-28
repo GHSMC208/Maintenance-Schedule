@@ -733,6 +733,19 @@ export function useWardStore() {
     }));
   };
 
+  const addMultipleInventoryItems = (itemsToAdd: Omit<InventoryItem, 'id'>[]) => {
+    if (!itemsToAdd.length) return;
+    const stamp = Date.now().toString(36);
+    const created: InventoryItem[] = itemsToAdd.map((item, idx) => ({
+      ...item,
+      id: `inv-${stamp}-${idx + 1}`,
+    }));
+    setData((prev) => ({
+      ...prev,
+      inventory: [...prev.inventory, ...created],
+    }));
+  };
+
   const updateInventoryItem = (itemId: string, patch: Partial<InventoryItem>) => {
     setData((prev) => ({
       ...prev,
@@ -1996,6 +2009,7 @@ export function useWardStore() {
     deleteTask,
     addCustomCategory,
     addInventoryItem,
+    addMultipleInventoryItems,
     updateInventoryItem,
     deleteInventoryItem,
     verifyInventoryItem,
