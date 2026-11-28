@@ -7,6 +7,7 @@ import {
   KeyRound,
   Layers,
   Lock,
+  LogOut,
   Pencil,
   Plus,
   Search,
@@ -39,6 +40,7 @@ interface AdminStaffAssignmentsViewProps {
     adminPassword?: string;
   }) => void;
   onSwitchProfile: (profileId: string) => void;
+  onSignOutAdmin: () => void;
 }
 
 type AdminTab = 'assignments' | 'staff' | 'security';
@@ -58,6 +60,7 @@ export function AdminStaffAssignmentsView({
   onSetPermission,
   onUpdateAdminCredentials,
   onSwitchProfile,
+  onSignOutAdmin,
 }: AdminStaffAssignmentsViewProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('assignments');
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>('all');
@@ -241,6 +244,14 @@ export function AdminStaffAssignmentsView({
             >
               <UserPlus className="w-4 h-4" />
               Add Staff Member
+            </button>
+            <button
+              type="button"
+              onClick={onSignOutAdmin}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white ring-1 ring-white/30 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              Sign Out Admin
             </button>
           </div>
         </div>

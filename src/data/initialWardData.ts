@@ -266,7 +266,7 @@ export function createInitialAccessControl(): WardAccessControlState {
     adminUsername: 'admin',
     adminPassword: 'admin123',
     adminDisplayName: 'Ward Admin',
-    activeProfileId: 'admin',
+    activeProfileId: 'staff-sara',
     staffMembers: [
       {
         id: 'staff-sara',

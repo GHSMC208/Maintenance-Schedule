@@ -3,6 +3,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   Lock,
+  LogOut,
   Menu,
   ShieldCheck,
   UserCheck,
@@ -140,16 +141,16 @@ export default function App() {
     [data.accessControl]
   );
 
+  const isAdmin = accessControl.activeProfileId === 'admin';
   const activeStaff = useMemo(() => {
-    if (accessControl.activeProfileId === 'admin') return null;
+    if (isAdmin) return null;
     return (
       accessControl.staffMembers.find(
         (s) => s.id === accessControl.activeProfileId && s.status === 'active'
       ) || null
     );
-  }, [accessControl]);
+  }, [accessControl, isAdmin]);
 
-  const isAdmin = !activeStaff;
   const effectiveInspector = activeStaff ? activeStaff.name : data.defaultInspector;
 
   const getTaskPermission = (taskKey: string): PermissionLevel => {
@@ -336,6 +337,12 @@ export default function App() {
     setProfileModalOpen(false);
   };
 
+  const handleSignOutAdmin = () => {
+    const firstActiveStaff = accessControl.staffMembers.find((s) => s.status === 'active');
+    switchActiveProfile(firstActiveStaff ? firstActiveStaff.id : '');
+    setProfileModalOpen(false);
+  };
+
   const activeTheme = useMemo(
     () => getNavTheme(effectiveActiveNav || 'schedule'),
     [effectiveActiveNav]
@@ -466,7 +473,9 @@ export default function App() {
                     <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                   )}
                   <span className="max-w-[140px] truncate font-semibold">
-                    {isAdmin ? accessControl.adminDisplayName : activeStaff?.name}
+                    {isAdmin
+                      ? accessControl.adminDisplayName
+                      : activeStaff?.name || 'Admin Signed Out'}
                   </span>
                   <span
                     className={`hidden sm:inline text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${
@@ -475,7 +484,7 @@ export default function App() {
                         : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    {isAdmin ? 'Admin' : 'Staff'}
+                    {isAdmin ? 'Admin' : activeStaff ? 'Staff' : 'Locked'}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 </button>
@@ -550,11 +559,14 @@ export default function App() {
               <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-lg mx-auto mt-10 shadow-xs">
                 <Lock className="w-9 h-9 text-violet-500 mx-auto mb-3" />
                 <h2 className="text-base font-semibold text-slate-900">
-                  No Tasks Assigned to {activeStaff?.name}
+                  {activeStaff
+                    ? `No Tasks Assigned to ${activeStaff.name}`
+                    : 'No Active Staff Profile Selected'}
                 </h2>
                 <p className="text-xs text-slate-600 mt-1.5">
-                  Ask the Ward Admin to assign Ward Operations or Inventory &amp; Expiry sections to
-                  your profile, or unlock the Admin account to manage assignments.
+                  {activeStaff
+                    ? 'Ask the Ward Admin to assign Ward Operations or Inventory & Expiry sections to your profile, or sign in as Admin to manage assignments.'
+                    : 'Admin is signed out by default. Sign in as Admin to add staff or assign Ward Operations and Inventory tasks.'}
                 </p>
                 <button
                   type="button"
@@ -577,6 +589,7 @@ export default function App() {
                 onSetPermission={setStaffModulePermission}
                 onUpdateAdminCredentials={updateAdminCredentials}
                 onSwitchProfile={handleSwitchToStaff}
+                onSignOutAdmin={handleSignOutAdmin}
               />
             )}
 
@@ -803,16 +816,27 @@ export default function App() {
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileModalOpen(false);
-                        setActiveNav('admin-staff');
-                      }}
-                      className="px-2.5 py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
-                    >
-                      Manage
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileModalOpen(false);
+                          setActiveNav('admin-staff');
+                        }}
+                        className="px-2.5 py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold cursor-pointer"
+                      >
+                        Manage
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSignOutAdmin}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer"
+                        title="Sign out of Admin mode"
+                      >
+                        <LogOut className="w-3 h-3" />
+                        Sign Out
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <form

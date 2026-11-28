@@ -167,7 +167,10 @@ function hydrateStoreRooms(raw?: StoreRoomList[]): StoreRoomList[] {
   return cleaned.length > 0 ? cleaned : DEFAULT_STORE_ROOMS.map((room) => ({ ...room }));
 }
 
-function hydrateAccessControl(raw?: WardAccessControlState): WardAccessControlState {
+function hydrateAccessControl(
+  raw?: WardAccessControlState,
+  forceAdminSignedOut = false
+): WardAccessControlState {
   const defaults = createInitialAccessControl();
   if (!raw || typeof raw !== 'object') return defaults;
 
@@ -188,15 +191,22 @@ function hydrateAccessControl(raw?: WardAccessControlState): WardAccessControlSt
         }))
     : defaults.staffMembers;
 
-  const validActive =
-    raw.activeProfileId === 'admin' ||
-    staffMembers.some((s) => s.id === raw.activeProfileId && s.status === 'active');
+  const fallbackStaffId = staffMembers.find((s) => s.status === 'active')?.id || '';
+  const isStaffActive = staffMembers.some(
+    (s) => s.id === raw.activeProfileId && s.status === 'active'
+  );
+  const resolvedProfileId =
+    !forceAdminSignedOut && raw.activeProfileId === 'admin'
+      ? 'admin'
+      : isStaffActive
+        ? raw.activeProfileId
+        : fallbackStaffId;
 
   return {
     adminUsername: raw.adminUsername?.trim() || defaults.adminUsername,
     adminPassword: raw.adminPassword?.trim() || defaults.adminPassword,
     adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
-    activeProfileId: validActive ? raw.activeProfileId : 'admin',
+    activeProfileId: resolvedProfileId,
     staffMembers,
   };
 }
@@ -615,7 +625,7 @@ function loadInitialStore(): WardStoreData {
           ...initial,
           ...parsed,
           storeRooms: hydrateStoreRooms(parsed.storeRooms),
-          accessControl: hydrateAccessControl(parsed.accessControl),
+          accessControl: hydrateAccessControl(parsed.accessControl, true),
           inventory: migratedInventory,
           environmentalChecks: migrateLegacyEnvironmentalChecks(parsed.environmentalChecks, today),
           environmentalRoundMeta: hydrateEnvironmentalRoundMeta(
@@ -660,7 +670,19 @@ export function useWardStore() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const persistedAccess = data.accessControl
+        ? {
+            ...data.accessControl,
+            activeProfileId:
+              data.accessControl.activeProfileId === 'admin'
+                ? data.accessControl.staffMembers.find((s) => s.status === 'active')?.id || ''
+                : data.accessControl.activeProfileId,
+          }
+        : undefined;
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...data, accessControl: persistedAccess })
+      );
     } catch {
       // Ignore storage quota errors cleanly
     }
@@ -1947,6 +1969,7 @@ export function useWardStore() {
       const current = hydrateAccessControl(prev.accessControl);
       const isValid =
         profileId === 'admin' ||
+        profileId === '' ||
         current.staffMembers.some((s) => s.id === profileId && s.status === 'active');
       if (!isValid) return prev;
       return {
@@ -1995,11 +2018,12 @@ export function useWardStore() {
       const activeStillValid =
         current.activeProfileId === 'admin' ||
         updatedStaff.some((s) => s.id === current.activeProfileId && s.status === 'active');
+      const fallbackStaffId = updatedStaff.find((s) => s.status === 'active')?.id || '';
       return {
         ...prev,
         accessControl: {
           ...current,
-          activeProfileId: activeStillValid ? current.activeProfileId : 'admin',
+          activeProfileId: activeStillValid ? current.activeProfileId : fallbackStaffId,
           staffMembers: updatedStaff,
         },
       };
@@ -2009,12 +2033,15 @@ export function useWardStore() {
   const deleteStaffMember = (staffId: string) => {
     setData((prev) => {
       const current = hydrateAccessControl(prev.accessControl);
+      const remainingStaff = current.staffMembers.filter((s) => s.id !== staffId);
+      const fallbackStaffId = remainingStaff.find((s) => s.status === 'active')?.id || '';
       return {
         ...prev,
         accessControl: {
           ...current,
-          activeProfileId: current.activeProfileId === staffId ? 'admin' : current.activeProfileId,
-          staffMembers: current.staffMembers.filter((s) => s.id !== staffId),
+          activeProfileId:
+            current.activeProfileId === staffId ? fallbackStaffId : current.activeProfileId,
+          staffMembers: remainingStaff,
         },
       };
     });
