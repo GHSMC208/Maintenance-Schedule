@@ -1,6 +1,17 @@
-import { FileSpreadsheet, Menu, X } from 'lucide-react';
+import {
+  ChevronDown,
+  FileSpreadsheet,
+  KeyRound,
+  Lock,
+  Menu,
+  ShieldCheck,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { useMemo, useState } from 'react';
+import { AdminStaffAssignmentsView } from './components/AdminStaffAssignmentsView';
 import { CrashCartView } from './components/CrashCartView';
 import { DataReportModal } from './components/DataReportModal';
 import { EnvironmentalRoundView } from './components/EnvironmentalRoundView';
@@ -11,9 +22,10 @@ import { OverviewScheduleView } from './components/OverviewScheduleView';
 import { OxygenCylinderView } from './components/OxygenCylinderView';
 import { PharmacyFormsView } from './components/PharmacyFormsView';
 import { type NavSectionId, Sidebar } from './components/Sidebar';
-import { CORE_CATEGORIES } from './data/initialWardData';
+import { CORE_CATEGORIES, createInitialAccessControl } from './data/initialWardData';
 import { createInitialIvMedsAuditMeta } from './data/ivMedsSeed';
 import { useWardStore } from './hooks/useWardStore';
+import { type PermissionLevel, TASK_MODULE_DEFINITIONS } from './types/auth';
 import {
   daysBetween,
   formatShortDate,
@@ -24,6 +36,12 @@ import {
   isItemAttentionNeeded,
 } from './utils/dateUtils';
 import { getNavTheme } from './utils/moduleTheme';
+
+function capStaffPermission(level?: PermissionLevel): PermissionLevel {
+  if (level === 'full' || level === 'edit') return 'edit';
+  if (level === 'view') return 'view';
+  return 'none';
+}
 
 export default function App() {
   const {
@@ -82,6 +100,12 @@ export default function App() {
     deleteStoreRoom,
     populateStoreRoomWithCatalog,
     copyStoreRoomItems,
+    switchActiveProfile,
+    addStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
+    setStaffModulePermission,
+    updateAdminCredentials,
     importBackupData,
     markBackupDone,
     resetToInitialData,
@@ -99,10 +123,84 @@ export default function App() {
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
 
+  // User Switcher & Admin Unlock Modal state
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [unlockUsername, setUnlockUsername] = useState('');
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+
   const allCategories = useMemo(
     () => [...CORE_CATEGORIES, ...data.customCategories],
     [data.customCategories]
   );
+
+  // Resolve Admin / Staff Access Control
+  const accessControl = useMemo(
+    () => data.accessControl || createInitialAccessControl(),
+    [data.accessControl]
+  );
+
+  const activeStaff = useMemo(() => {
+    if (accessControl.activeProfileId === 'admin') return null;
+    return (
+      accessControl.staffMembers.find(
+        (s) => s.id === accessControl.activeProfileId && s.status === 'active'
+      ) || null
+    );
+  }, [accessControl]);
+
+  const isAdmin = !activeStaff;
+  const effectiveInspector = activeStaff ? activeStaff.name : data.defaultInspector;
+
+  const getTaskPermission = (taskKey: string): PermissionLevel => {
+    if (isAdmin) return 'full';
+    return capStaffPermission(activeStaff?.taskPermissions[taskKey]);
+  };
+
+  const getInventoryPermission = (catId: string): PermissionLevel => {
+    if (isAdmin) return 'full';
+    return capStaffPermission(activeStaff?.inventoryPermissions[catId]);
+  };
+
+  const allowedTaskIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const def of TASK_MODULE_DEFINITIONS) {
+      const perm = isAdmin ? 'full' : capStaffPermission(activeStaff?.taskPermissions[def.id]);
+      if (perm !== 'none') set.add(def.id);
+    }
+    return set;
+  }, [isAdmin, activeStaff]);
+
+  const allowedInventoryIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const cat of allCategories) {
+      const perm = isAdmin
+        ? 'full'
+        : capStaffPermission(activeStaff?.inventoryPermissions[cat.id]);
+      if (perm !== 'none') set.add(cat.id);
+    }
+    return set;
+  }, [isAdmin, activeStaff, allCategories]);
+
+  // Ensure activeNav is always permitted for the active user
+  const effectiveActiveNav = useMemo<NavSectionId | null>(() => {
+    if (isAdmin) return activeNav;
+    if (activeNav !== 'admin-staff') {
+      if (activeNav.startsWith('inv:')) {
+        if (allowedInventoryIds.has(activeNav.slice(4))) return activeNav;
+      } else if (allowedTaskIds.has(activeNav)) {
+        return activeNav;
+      }
+    }
+    // Fallback to first accessible module
+    for (const def of TASK_MODULE_DEFINITIONS) {
+      if (allowedTaskIds.has(def.id)) return def.id;
+    }
+    for (const cat of allCategories) {
+      if (allowedInventoryIds.has(cat.id)) return `inv:${cat.id}`;
+    }
+    return null;
+  }, [isAdmin, activeNav, allowedTaskIds, allowedInventoryIds, allCategories]);
 
   // Live operational counters for sidebar and overview strip
   const metrics = useMemo(() => {
@@ -154,21 +252,47 @@ export default function App() {
   }, [data, today]);
 
   const activeCategory = useMemo(() => {
-    if (!activeNav.startsWith('inv:')) return null;
-    const catId = activeNav.slice(4);
+    if (!effectiveActiveNav || !effectiveActiveNav.startsWith('inv:')) return null;
+    const catId = effectiveActiveNav.slice(4);
     return allCategories.find((c) => c.id === catId) || null;
-  }, [activeNav, allCategories]);
+  }, [effectiveActiveNav, allCategories]);
 
   const breadcrumbTitle = useMemo(() => {
-    if (activeNav === 'schedule') return 'Weekly & Monthly Schedule';
-    if (activeNav === 'crash-cart') return 'Crash Cart Weekly Check (Appendix 2)';
-    if (activeNav === 'pharmacy-forms') return 'Pharmacy & Store Printable Forms';
-    if (activeNav === 'environmental') return 'Environmental Round & Fire Safety';
-    if (activeNav === 'oxygen') return 'Weekly Oxygen Cylinders Tool';
-    if (activeNav === 'maintenance') return 'Maintenance Follow-Up';
+    if (effectiveActiveNav === 'admin-staff') return 'Admin & Staff Assignments';
+    if (effectiveActiveNav === 'schedule') return 'Weekly & Monthly Schedule';
+    if (effectiveActiveNav === 'crash-cart') return 'Crash Cart Weekly Check (Appendix 2)';
+    if (effectiveActiveNav === 'pharmacy-forms') return 'Pharmacy & Store Printable Forms';
+    if (effectiveActiveNav === 'environmental') return 'Environmental Round & Fire Safety';
+    if (effectiveActiveNav === 'oxygen') return 'Weekly Oxygen Cylinders Tool';
+    if (effectiveActiveNav === 'maintenance') return 'Maintenance Follow-Up';
     if (activeCategory) return activeCategory.label;
-    return 'Ward Overview';
-  }, [activeNav, activeCategory]);
+    return 'Assigned Ward Tasks';
+  }, [effectiveActiveNav, activeCategory]);
+
+  // Staff members currently assigned to the active module (for the slim Assigned Staff strip)
+  const currentModuleAssignedStaff = useMemo(() => {
+    if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return [];
+    const isInv = effectiveActiveNav.startsWith('inv:');
+    const key = isInv ? effectiveActiveNav.slice(4) : effectiveActiveNav;
+    return accessControl.staffMembers
+      .filter((s) => s.status === 'active')
+      .map((s) => ({
+        member: s,
+        level: capStaffPermission(
+          isInv ? s.inventoryPermissions[key] : s.taskPermissions[key]
+        ),
+      }))
+      .filter((entry) => entry.level !== 'none');
+  }, [effectiveActiveNav, accessControl.staffMembers]);
+
+  const currentModuleStaffPermission: PermissionLevel = useMemo(() => {
+    if (isAdmin) return 'full';
+    if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return 'none';
+    if (effectiveActiveNav.startsWith('inv:')) {
+      return getInventoryPermission(effectiveActiveNav.slice(4));
+    }
+    return getTaskPermission(effectiveActiveNav);
+  }, [isAdmin, effectiveActiveNav, activeStaff]);
 
   const handleSelectNav = (nav: NavSectionId) => {
     setEquipmentTabOnOpen('inventory');
@@ -178,7 +302,7 @@ export default function App() {
 
   const handleCreateCustomCategory = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatLabel.trim()) return;
+    if (!isAdmin || !newCatLabel.trim()) return;
     const createdId = addCustomCategory(newCatLabel.trim(), newCatDesc.trim());
     setNewCatLabel('');
     setNewCatDesc('');
@@ -186,7 +310,38 @@ export default function App() {
     setActiveNav(`inv:${createdId}`);
   };
 
-  const activeTheme = useMemo(() => getNavTheme(activeNav), [activeNav]);
+  const openProfileSwitcher = () => {
+    setUnlockUsername(accessControl.adminUsername);
+    setUnlockPassword('');
+    setUnlockError('');
+    setProfileModalOpen(true);
+  };
+
+  const handleAdminUnlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const enteredUser = unlockUsername.trim().toLowerCase();
+    const expectedUser = accessControl.adminUsername.trim().toLowerCase();
+    if (enteredUser === expectedUser && unlockPassword === accessControl.adminPassword) {
+      switchActiveProfile('admin');
+      setUnlockPassword('');
+      setUnlockError('');
+      setProfileModalOpen(false);
+    } else {
+      setUnlockError('Invalid Admin username or password.');
+    }
+  };
+
+  const handleSwitchToStaff = (staffId: string) => {
+    switchActiveProfile(staffId);
+    setProfileModalOpen(false);
+  };
+
+  const activeTheme = useMemo(
+    () => getNavTheme(effectiveActiveNav || 'schedule'),
+    [effectiveActiveNav]
+  );
+
+  const activeStaffCount = accessControl.staffMembers.filter((s) => s.status === 'active').length;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -197,7 +352,7 @@ export default function App() {
         {/* Desktop Sidebar */}
         <div className="no-print hidden lg:block shrink-0">
           <Sidebar
-            activeNav={activeNav}
+            activeNav={effectiveActiveNav || 'schedule'}
             onSelectNav={handleSelectNav}
             wardName={data.wardName}
             categories={allCategories}
@@ -207,7 +362,13 @@ export default function App() {
             envAlertCount={metrics.envAlertCount}
             oxygenAlertCount={metrics.oxygenAlertCount}
             openTicketCount={metrics.openTicketCount}
-            onOpenNewCategory={() => setShowNewCategoryModal(true)}
+            onOpenNewCategory={() => {
+              if (isAdmin) setShowNewCategoryModal(true);
+            }}
+            isAdmin={isAdmin}
+            allowedTaskIds={allowedTaskIds}
+            allowedInventoryIds={allowedInventoryIds}
+            staffCount={activeStaffCount}
           />
         </div>
 
@@ -220,7 +381,7 @@ export default function App() {
             />
             <div className="relative z-10 flex">
               <Sidebar
-                activeNav={activeNav}
+                activeNav={effectiveActiveNav || 'schedule'}
                 onSelectNav={handleSelectNav}
                 wardName={data.wardName}
                 categories={allCategories}
@@ -232,8 +393,12 @@ export default function App() {
                 openTicketCount={metrics.openTicketCount}
                 onOpenNewCategory={() => {
                   setMobileMenuOpen(false);
-                  setShowNewCategoryModal(true);
+                  if (isAdmin) setShowNewCategoryModal(true);
                 }}
+                isAdmin={isAdmin}
+                allowedTaskIds={allowedTaskIds}
+                allowedInventoryIds={allowedInventoryIds}
+                staffCount={activeStaffCount}
               />
               <button
                 type="button"
@@ -251,10 +416,10 @@ export default function App() {
         <div className="app-shell-main-wrap flex-1 min-w-0 flex flex-col">
           {/* Top Header Bar */}
           <header
-            className={`border-b sticky top-0 z-30 backdrop-blur ${activeTheme.headerTint}`}
+            className={`no-print border-b sticky top-0 z-30 backdrop-blur ${activeTheme.headerTint}`}
           >
             <div className="h-[3px] w-full bg-gradient-to-r from-teal-500 via-sky-500 via-indigo-500 via-amber-500 to-rose-500" />
-            <div className="h-14 px-6 flex items-center justify-between gap-8">
+            <div className="h-14 px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
@@ -268,7 +433,7 @@ export default function App() {
                   <span
                     className={`font-medium whitespace-nowrap hidden sm:inline ${activeTheme.accentText}`}
                   >
-                    Ward Operations
+                    {effectiveActiveNav === 'admin-staff' ? 'Administration' : 'Ward Operations'}
                   </span>
                   <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                     /
@@ -277,16 +442,43 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-5 shrink-0">
-                <div className="hidden md:flex items-center gap-2 text-xs text-slate-600 whitespace-nowrap">
-                  <span className={`font-mono tabular-nums font-medium ${activeTheme.accentText}`}>
-                    {formatShortDate(today)}
+              <div className="flex items-center gap-3 shrink-0">
+                <span
+                  className={`hidden xl:inline font-mono tabular-nums text-xs font-medium whitespace-nowrap ${activeTheme.accentText}`}
+                >
+                  {formatShortDate(today)}
+                </span>
+
+                {/* Active Profile / Role Switcher */}
+                <button
+                  type="button"
+                  onClick={openProfileSwitcher}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    isAdmin
+                      ? 'bg-violet-50/90 border-violet-200 text-violet-900 hover:bg-violet-100'
+                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                  }`}
+                  title="Switch active user or unlock Admin mode"
+                >
+                  {isAdmin ? (
+                    <ShieldCheck className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  ) : (
+                    <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                  )}
+                  <span className="max-w-[140px] truncate font-semibold">
+                    {isAdmin ? accessControl.adminDisplayName : activeStaff?.name}
                   </span>
-                  <span className="text-slate-300" aria-hidden="true">
-                    ·
+                  <span
+                    className={`hidden sm:inline text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                      isAdmin
+                        ? 'bg-violet-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {isAdmin ? 'Admin' : 'Staff'}
                   </span>
-                  <span className="font-medium text-slate-700">{data.defaultInspector}</span>
-                </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </button>
 
                 <button
                   type="button"
@@ -302,18 +494,104 @@ export default function App() {
 
           {/* Active View Content */}
           <main className="flex-1 p-6 max-w-[1380px] w-full mx-auto">
-            {activeNav === 'schedule' && (
+            {/* Slim Assigned Staff Strip for Ward Operations & Inventory views */}
+            {effectiveActiveNav && effectiveActiveNav !== 'admin-staff' && (
+              <div className="no-print mb-4 px-3.5 py-2 rounded-lg bg-white/90 border border-slate-200/90 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 shrink-0">
+                    <Users className="w-3.5 h-3.5 text-violet-600" />
+                    Assigned Staff:
+                  </span>
+                  {currentModuleAssignedStaff.length > 0 ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {currentModuleAssignedStaff.map(({ member, level }) => (
+                        <span
+                          key={member.id}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium ${
+                            level === 'edit'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-sky-50 text-sky-800 border-sky-200'
+                          }`}
+                        >
+                          <span>{member.name}</span>
+                          <span className="opacity-75">
+                            ({level === 'edit' ? 'Edit' : 'View'})
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-slate-500">Admin only (no staff assigned yet)</span>
+                  )}
+                </div>
+
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('admin-staff')}
+                    className="inline-flex items-center gap-1 text-violet-700 hover:text-violet-900 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Assign Staff
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 whitespace-nowrap shrink-0">
+                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                    {currentModuleStaffPermission === 'edit'
+                      ? 'Assigned (Edit / Log) · Add & Delete restricted to Admin'
+                      : 'View Only · Editing restricted'}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Empty State if Staff Member has zero assignments */}
+            {!effectiveActiveNav && !isAdmin && (
+              <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-lg mx-auto mt-10 shadow-xs">
+                <Lock className="w-9 h-9 text-violet-500 mx-auto mb-3" />
+                <h2 className="text-base font-semibold text-slate-900">
+                  No Tasks Assigned to {activeStaff?.name}
+                </h2>
+                <p className="text-xs text-slate-600 mt-1.5">
+                  Ask the Ward Admin to assign Ward Operations or Inventory &amp; Expiry sections to
+                  your profile, or unlock the Admin account to manage assignments.
+                </p>
+                <button
+                  type="button"
+                  onClick={openProfileSwitcher}
+                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Switch User / Unlock Admin
+                </button>
+              </div>
+            )}
+
+            {effectiveActiveNav === 'admin-staff' && isAdmin && (
+              <AdminStaffAssignmentsView
+                accessControl={accessControl}
+                categories={allCategories}
+                onAddStaff={addStaffMember}
+                onUpdateStaff={updateStaffMember}
+                onDeleteStaff={deleteStaffMember}
+                onSetPermission={setStaffModulePermission}
+                onUpdateAdminCredentials={updateAdminCredentials}
+                onSwitchProfile={handleSwitchToStaff}
+              />
+            )}
+
+            {effectiveActiveNav === 'schedule' && (
               <OverviewScheduleView
                 tasks={data.tasks}
-                defaultInspector={data.defaultInspector}
+                defaultInspector={effectiveInspector}
                 expiringCount={metrics.expiringCount}
                 expiredCount={metrics.expiredCount}
                 openTicketsCount={metrics.openTicketCount}
                 criticalOxygenCount={metrics.criticalOxygenCount}
-                permission="full"
-                canNavigateBloodTrolley={true}
-                canNavigateOxygen={true}
-                canNavigateMaintenance={true}
+                permission={getTaskPermission('schedule')}
+                canNavigateBloodTrolley={isAdmin || allowedInventoryIds.has('blood-trolley')}
+                canNavigateOxygen={isAdmin || allowedTaskIds.has('oxygen')}
+                canNavigateMaintenance={isAdmin || allowedTaskIds.has('maintenance')}
                 onCompleteTask={completeTaskAndAdvance}
                 onReopenTask={reopenTask}
                 onAddTask={addTask}
@@ -322,25 +600,25 @@ export default function App() {
               />
             )}
 
-            {activeNav === 'crash-cart' && (
+            {effectiveActiveNav === 'crash-cart' && (
               <CrashCartView
                 carts={data.crashCarts}
-                defaultInspector={data.defaultInspector}
-                permission="full"
+                defaultInspector={effectiveInspector}
+                permission={getTaskPermission('crash-cart')}
                 onUpdateCart={updateCrashCart}
                 onUpdateSlot={updateCrashCartItemSlot}
                 onAddCart={addCrashCart}
               />
             )}
 
-            {activeNav === 'pharmacy-forms' && (
+            {effectiveActiveNav === 'pharmacy-forms' && (
               <PharmacyFormsView
                 forms={data.pharmacyForms}
                 crashCarts={data.crashCarts}
                 inventory={data.inventory}
                 wardName={data.wardName}
-                defaultInspector={data.defaultInspector}
-                permission="full"
+                defaultInspector={effectiveInspector}
+                permission={getTaskPermission('pharmacy-forms')}
                 onUpdateCad={updateCadForm}
                 onUpdateWeeklyForm={updateWeeklyStockForm}
                 onUpdateMonthlyStore={updateMonthlyStoreForm}
@@ -360,8 +638,8 @@ export default function App() {
                 auditMeta={data.ivMedsAuditMeta || createInitialIvMedsAuditMeta(today)}
                 monthlyTask={data.tasks.find((t) => t.id === 'tsk-08')}
                 wardName={data.wardName}
-                defaultInspector={data.defaultInspector}
-                permission="full"
+                defaultInspector={effectiveInspector}
+                permission={getInventoryPermission('iv-meds')}
                 onAddItem={addInventoryItem}
                 onUpdateItem={updateInventoryItem}
                 onDeleteItem={deleteInventoryItem}
@@ -378,8 +656,8 @@ export default function App() {
                 category={activeCategory}
                 items={data.inventory}
                 wardName={data.wardName}
-                defaultInspector={data.defaultInspector}
-                permission="full"
+                defaultInspector={effectiveInspector}
+                permission={getInventoryPermission(activeCategory.id)}
                 transferBagMeta={data.transferBagMeta}
                 onUpdateTransferBagMeta={updateTransferBagMeta}
                 sectionMeta={data.sectionMeta?.[activeCategory.id]}
@@ -405,30 +683,34 @@ export default function App() {
               />
             )}
 
-            {activeNav === 'environmental' && (
+            {effectiveActiveNav === 'environmental' && (
               <EnvironmentalRoundView
                 checks={data.environmentalChecks}
                 maintenanceTickets={data.maintenanceTickets}
-                defaultInspector={data.defaultInspector}
+                defaultInspector={effectiveInspector}
                 roundMeta={data.environmentalRoundMeta}
-                permission="full"
+                permission={getTaskPermission('environmental')}
                 onUpdateRoundMeta={updateEnvironmentalRoundMeta}
                 onSetResponse={setEnvironmentalResponse}
                 onSetGroupResponse={setEnvironmentalGroupResponse}
                 onUpdateCheck={updateEnvironmentalCheck}
                 onAddCheck={addEnvironmentalCheck}
                 onDeleteCheck={deleteEnvironmentalCheck}
-                onOpenMaintenance={() => setActiveNav('maintenance')}
+                onOpenMaintenance={() => {
+                  if (isAdmin || allowedTaskIds.has('maintenance')) {
+                    setActiveNav('maintenance');
+                  }
+                }}
               />
             )}
 
-            {activeNav === 'oxygen' && (
+            {effectiveActiveNav === 'oxygen' && (
               <OxygenCylinderView
                 cylinders={data.oxygenCylinders}
                 logs={data.oxygenLogs}
-                defaultInspector={data.defaultInspector}
+                defaultInspector={effectiveInspector}
                 cylinderSchedule={data.cylinderSchedule}
-                permission="full"
+                permission={getTaskPermission('oxygen')}
                 onUpdateSchedule={updateCylinderSchedule}
                 onUpdateWeekDate={updateCylinderWeekDate}
                 onUpdateWeekStaff={updateCylinderWeekStaff}
@@ -441,22 +723,28 @@ export default function App() {
               />
             )}
 
-            {activeNav === 'maintenance' && (
+            {effectiveActiveNav === 'maintenance' && (
               <MaintenanceFollowUpView
                 tickets={data.maintenanceTickets}
                 wardName={data.wardName}
-                defaultInspector={data.defaultInspector}
-                permission="full"
+                defaultInspector={effectiveInspector}
+                permission={getTaskPermission('maintenance')}
                 equipmentItems={data.inventory.filter((it) => it.categoryId === 'equipment')}
                 onAddTicket={addMaintenanceTicket}
                 onUpdateStatus={updateMaintenanceTicketStatus}
                 onDeleteTicket={deleteMaintenanceTicket}
                 onSyncEquipmentLogs={syncEquipmentToMaintenanceTickets}
                 onOpenEquipmentRepairLog={() => {
-                  setEquipmentTabOnOpen('maintenance');
-                  setActiveNav('inv:equipment');
+                  if (isAdmin || allowedInventoryIds.has('equipment')) {
+                    setEquipmentTabOnOpen('maintenance');
+                    setActiveNav('inv:equipment');
+                  }
                 }}
-                onOpenEnvironmentalRound={() => setActiveNav('environmental')}
+                onOpenEnvironmentalRound={() => {
+                  if (isAdmin || allowedTaskIds.has('environmental')) {
+                    setActiveNav('environmental');
+                  }
+                }}
               />
             )}
           </main>
@@ -468,9 +756,9 @@ export default function App() {
           onClose={() => setReportModalOpen(false)}
           data={data}
           categories={allCategories}
-          isAdmin={true}
-          canEditWardProfile={true}
-          canExportBackup={true}
+          isAdmin={isAdmin}
+          canEditWardProfile={isAdmin}
+          canExportBackup={isAdmin}
           onSetWardName={setWardName}
           onSetDefaultInspector={setDefaultInspector}
           onImportBackup={importBackupData}
@@ -478,8 +766,171 @@ export default function App() {
           onResetData={resetToInitialData}
         />
 
-        {/* Add Custom Ward Area Modal */}
-        {showNewCategoryModal && (
+        {/* Switch User / Admin Unlock Modal */}
+        {profileModalOpen && (
+          <div className="no-print fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+            <div className="bg-white border border-violet-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+              <div className="px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-semibold">Switch Active User</h3>
+                  <p className="text-xs text-violet-100 mt-0.5">
+                    Admin holds full Add/Delete control · Staff access only assigned modules
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="p-1.5 rounded-md text-white/90 hover:bg-white/15 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+                {/* Admin Section */}
+                {isAdmin ? (
+                  <div className="p-3.5 rounded-lg bg-violet-50 border border-violet-200 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-violet-950 truncate">
+                          {accessControl.adminDisplayName} (Active)
+                        </div>
+                        <div className="text-[11px] text-violet-700">
+                          Full Control · Add, Delete &amp; Assign Staff
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileModalOpen(false);
+                        setActiveNav('admin-staff');
+                      }}
+                      className="px-2.5 py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleAdminUnlockSubmit}
+                    className="p-4 rounded-lg bg-violet-50/70 border border-violet-200 space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-semibold text-violet-950">
+                      <KeyRound className="w-4 h-4 text-violet-600" />
+                      Unlock Admin Account (Add &amp; Delete Control)
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Admin Username
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={unlockUsername}
+                          onChange={(e) => {
+                            setUnlockUsername(e.target.value);
+                            setUnlockError('');
+                          }}
+                          placeholder="admin"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Password
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          value={unlockPassword}
+                          onChange={(e) => {
+                            setUnlockPassword(e.target.value);
+                            setUnlockError('');
+                          }}
+                          placeholder="Enter password"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                        />
+                      </div>
+                    </div>
+                    {unlockError && (
+                      <div className="text-[11px] font-medium text-rose-700">{unlockError}</div>
+                    )}
+                    <button
+                      type="submit"
+                      className="w-full py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Switch to Admin
+                    </button>
+                  </form>
+                )}
+
+                {/* Staff Switcher List */}
+                <div className="space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Ward Staff Profiles
+                  </div>
+                  <div className="space-y-1.5">
+                    {accessControl.staffMembers
+                      .filter((s) => s.status === 'active')
+                      .map((member) => {
+                        const isCurrent = activeStaff?.id === member.id;
+                        const tCount = TASK_MODULE_DEFINITIONS.filter(
+                          (m) => capStaffPermission(member.taskPermissions[m.id]) !== 'none'
+                        ).length;
+                        const iCount = allCategories.filter(
+                          (c) => capStaffPermission(member.inventoryPermissions[c.id]) !== 'none'
+                        ).length;
+                        return (
+                          <button
+                            key={member.id}
+                            type="button"
+                            onClick={() => handleSwitchToStaff(member.id)}
+                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                              isCurrent
+                                ? 'bg-teal-50 border-teal-300 text-teal-950'
+                                : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold truncate">{member.name}</div>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {member.roleTitle} ·{' '}
+                                <span className="font-mono tabular-nums">
+                                  {tCount} Ops · {iCount} Inv
+                                </span>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[11px] font-semibold px-2 py-0.5 rounded shrink-0 ${
+                                isCurrent
+                                  ? 'bg-teal-600 text-white'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {isCurrent ? 'Active' : 'Switch'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    {activeStaffCount === 0 && (
+                      <p className="text-xs text-slate-500 py-2">
+                        No active staff profiles yet. Add staff in Admin &amp; Staff Assignments.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Add Custom Ward Area Modal (Admin Only) */}
+        {showNewCategoryModal && isAdmin && (
           <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
             <div className="bg-white border border-teal-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
               <div className="px-5 py-4 bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 text-white">

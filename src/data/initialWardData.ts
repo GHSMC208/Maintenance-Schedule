@@ -1,4 +1,9 @@
-import type { CategoryMeta, SectionPeriodMeta, WardStoreData } from '../types/ward';
+import type {
+  CategoryMeta,
+  SectionPeriodMeta,
+  WardAccessControlState,
+  WardStoreData,
+} from '../types/ward';
 import { addDaysIso, getTodayIso } from '../utils/dateUtils';
 import { syncNearExpiryInPharmacyForms } from '../utils/nearExpirySync';
 import { createInitialBloodTrolleyItems } from './bloodTrolleySeed';
@@ -256,6 +261,89 @@ export function createInitialSectionMeta(today: string): Record<string, SectionP
   };
 }
 
+export function createInitialAccessControl(): WardAccessControlState {
+  return {
+    adminUsername: 'admin',
+    adminPassword: 'admin123',
+    adminDisplayName: 'Ward Admin',
+    activeProfileId: 'admin',
+    staffMembers: [
+      {
+        id: 'staff-sara',
+        name: 'RN Sara Al-Mansoor',
+        email: 'sara.almansoor@hospitals.gov.bh',
+        roleTitle: 'Charge Nurse',
+        status: 'active',
+        taskPermissions: {
+          schedule: 'edit',
+          'crash-cart': 'edit',
+          'pharmacy-forms': 'edit',
+          environmental: 'view',
+          oxygen: 'view',
+          maintenance: 'edit',
+        },
+        inventoryPermissions: {
+          equipment: 'view',
+          store: 'view',
+          'prep-room': 'view',
+          'blood-trolley': 'view',
+          'procedure-trolley': 'view',
+          'iv-meds': 'edit',
+          'transfer-bag': 'edit',
+        },
+      },
+      {
+        id: 'staff-khalid',
+        name: 'RN Khalid Hassan',
+        email: 'khalid.hassan@hospitals.gov.bh',
+        roleTitle: 'Senior Staff Nurse',
+        status: 'active',
+        taskPermissions: {
+          schedule: 'edit',
+          'crash-cart': 'none',
+          'pharmacy-forms': 'none',
+          environmental: 'edit',
+          oxygen: 'edit',
+          maintenance: 'edit',
+        },
+        inventoryPermissions: {
+          equipment: 'edit',
+          store: 'edit',
+          'prep-room': 'none',
+          'blood-trolley': 'none',
+          'procedure-trolley': 'none',
+          'iv-meds': 'none',
+          'transfer-bag': 'view',
+        },
+      },
+      {
+        id: 'staff-fatima',
+        name: 'RN Fatima Al-Doseri',
+        email: 'fatima.aldoseri@hospitals.gov.bh',
+        roleTitle: 'Staff Nurse',
+        status: 'active',
+        taskPermissions: {
+          schedule: 'view',
+          'crash-cart': 'edit',
+          'pharmacy-forms': 'edit',
+          environmental: 'none',
+          oxygen: 'none',
+          maintenance: 'none',
+        },
+        inventoryPermissions: {
+          equipment: 'none',
+          store: 'edit',
+          'prep-room': 'edit',
+          'blood-trolley': 'edit',
+          'procedure-trolley': 'edit',
+          'iv-meds': 'view',
+          'transfer-bag': 'none',
+        },
+      },
+    ],
+  };
+}
+
 export function createInitialWardData(): WardStoreData {
   const today = getTodayIso();
   const crashCarts = createInitialCrashCarts();
@@ -269,6 +357,7 @@ export function createInitialWardData(): WardStoreData {
     defaultInspector: 'RN Sara Al-Mansoor',
     customCategories: [],
     storeRooms: DEFAULT_STORE_ROOMS.map((room) => ({ ...room })),
+    accessControl: createInitialAccessControl(),
     crashCarts,
     pharmacyForms,
     transferBagMeta: createInitialTransferBagMeta(today),

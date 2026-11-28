@@ -25,6 +25,7 @@ export type NavSectionId =
   | 'environmental'
   | 'oxygen'
   | 'maintenance'
+  | 'admin-staff'
   | `inv:${string}`;
 
 interface SidebarProps {
@@ -39,6 +40,10 @@ interface SidebarProps {
   oxygenAlertCount: number;
   openTicketCount: number;
   onOpenNewCategory: () => void;
+  isAdmin?: boolean;
+  allowedTaskIds?: Set<string>;
+  allowedInventoryIds?: Set<string>;
+  staffCount?: number;
 }
 
 function getCategoryIcon(id: string) {
@@ -74,6 +79,10 @@ export function Sidebar({
   oxygenAlertCount,
   openTicketCount,
   onOpenNewCategory,
+  isAdmin = true,
+  allowedTaskIds,
+  allowedInventoryIds,
+  staffCount = 0,
 }: SidebarProps) {
   const opsItems: Array<{
     id: NavSectionId;
@@ -133,6 +142,16 @@ export function Sidebar({
     },
   ];
 
+  const visibleOpsItems = isAdmin
+    ? opsItems
+    : opsItems.filter((item) => !allowedTaskIds || allowedTaskIds.has(item.id));
+
+  const visibleCategories = isAdmin
+    ? categories
+    : categories.filter((cat) => !allowedInventoryIds || allowedInventoryIds.has(cat.id));
+
+  const adminTheme = MODULE_THEMES.violet;
+
   return (
     <aside className="w-[274px] shrink-0 bg-white/95 backdrop-blur border-r border-slate-200/90 flex flex-col h-screen sticky top-0 select-none">
       {/* Vibrant Gradient Brand Header */}
@@ -153,99 +172,137 @@ export function Sidebar({
       {/* Navigation Sections */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Ward Modules">
         {/* Core Schedule & Rounds */}
-        <div>
-          <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-teal-700/80">
-            Ward Operations
-          </div>
-          <div className="space-y-1">
-            {opsItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectNav(item.id)}
-                  className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-                    active ? item.theme.navActive : `text-slate-700 ${item.theme.navHover}`
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                        active ? item.theme.iconSolid : item.theme.iconSoft
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
+        {visibleOpsItems.length > 0 && (
+          <div>
+            <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-teal-700/80">
+              Ward Operations
+            </div>
+            <div className="space-y-1">
+              {visibleOpsItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectNav(item.id)}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
+                      active ? item.theme.navActive : `text-slate-700 ${item.theme.navHover}`
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                          active ? item.theme.iconSolid : item.theme.iconSoft
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <span className="truncate">{item.label}</span>
                     </span>
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.count !== undefined && (
-                    <span
-                      className={`font-mono tabular-nums text-xs font-semibold shrink-0 ml-2 ${
-                        item.countTone || 'text-slate-600'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                    {item.count !== undefined && (
+                      <span
+                        className={`font-mono tabular-nums text-xs font-semibold shrink-0 ml-2 ${
+                          item.countTone || 'text-slate-600'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Inventory & Expiry Categories */}
-        <div>
-          <div className="px-2.5 pb-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700/80">
-              Inventory &amp; Expiry
-            </span>
+        {(visibleCategories.length > 0 || isAdmin) && (
+          <div>
+            <div className="px-2.5 pb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700/80">
+                Inventory &amp; Expiry
+              </span>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={onOpenNewCategory}
+                  title="Add custom inventory area"
+                  className="w-5 h-5 flex items-center justify-center bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="space-y-1">
+              {visibleCategories.map((cat) => {
+                const Icon = getCategoryIcon(cat.id);
+                const navKey: NavSectionId = `inv:${cat.id}`;
+                const alertCount = categoryAlertCounts[cat.id] || 0;
+                const active = activeNav === navKey;
+                const theme = MODULE_THEMES[getCategoryColorKey(cat.id)];
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => onSelectNav(navKey)}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
+                      active ? theme.navActive : `text-slate-700 ${theme.navHover}`
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                          active ? theme.iconSolid : theme.iconSoft
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <span className="truncate">{cat.shortLabel}</span>
+                    </span>
+                    {alertCount > 0 && (
+                      <span className="font-mono tabular-nums text-xs font-semibold text-rose-700 shrink-0 ml-2">
+                        {alertCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Administration Section (Admin Only) */}
+        {isAdmin && (
+          <div className="pt-2 border-t border-slate-200/80">
+            <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-violet-700/85">
+              Administration
+            </div>
             <button
               type="button"
-              onClick={onOpenNewCategory}
-              title="Add custom inventory area"
-              className="w-5 h-5 flex items-center justify-center bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded transition-colors cursor-pointer"
+              onClick={() => onSelectNav('admin-staff')}
+              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
+                activeNav === 'admin-staff'
+                  ? adminTheme.navActive
+                  : `text-slate-700 ${adminTheme.navHover}`
+              }`}
             >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            {categories.map((cat) => {
-              const Icon = getCategoryIcon(cat.id);
-              const navKey: NavSectionId = `inv:${cat.id}`;
-              const alertCount = categoryAlertCounts[cat.id] || 0;
-              const active = activeNav === navKey;
-              const theme = MODULE_THEMES[getCategoryColorKey(cat.id)];
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => onSelectNav(navKey)}
-                  className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-                    active ? theme.navActive : `text-slate-700 ${theme.navHover}`
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                    activeNav === 'admin-staff' ? adminTheme.iconSolid : adminTheme.iconSoft
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                        active ? theme.iconSolid : theme.iconSoft
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <span className="truncate">{cat.shortLabel}</span>
-                  </span>
-                  {alertCount > 0 && (
-                    <span className="font-mono tabular-nums text-xs font-semibold text-rose-700 shrink-0 ml-2">
-                      {alertCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+                <span className="truncate">Admin &amp; Staff</span>
+              </span>
+              <span className="font-mono tabular-nums text-xs font-semibold text-violet-700 shrink-0 ml-2">
+                {staffCount}
+              </span>
+            </button>
           </div>
-        </div>
+        )}
       </nav>
     </aside>
   );

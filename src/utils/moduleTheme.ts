@@ -223,6 +223,7 @@ export function getNavTheme(nav: string): ModuleThemeTokens {
   if (nav === 'environmental') return MODULE_THEMES.orange;
   if (nav === 'oxygen') return MODULE_THEMES.sky;
   if (nav === 'maintenance') return MODULE_THEMES.amber;
+  if (nav === 'admin-staff') return MODULE_THEMES.violet;
   if (nav.startsWith('inv:')) {
     return MODULE_THEMES[getCategoryColorKey(nav.slice(4))];
   }

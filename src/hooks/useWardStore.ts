@@ -11,6 +11,7 @@ import {
 import {
   CORE_CATEGORIES,
   createDefaultSectionPeriodMeta,
+  createInitialAccessControl,
   createInitialBloodTrolleyStaff,
   createInitialEquipmentStaff,
   createInitialPrepRoomStaff,
@@ -50,6 +51,7 @@ import {
   migrateLegacyEnvironmentalChecks,
   responseToResult,
 } from '../data/environmentalRoundSeed';
+import type { PermissionLevel } from '../types/auth';
 import type {
   CadChecklistForm,
   CategoryMeta,
@@ -77,6 +79,8 @@ import type {
   StoreRoomList,
   TicketStatus,
   TransferBagChecklistMeta,
+  WardAccessControlState,
+  WardStaffMember,
   WardStoreData,
   WeeklyStockChecklistForm,
   WeeklyStockFormId,
@@ -161,6 +165,40 @@ function hydrateStoreRooms(raw?: StoreRoomList[]): StoreRoomList[] {
       description: room.description?.trim() || undefined,
     }));
   return cleaned.length > 0 ? cleaned : DEFAULT_STORE_ROOMS.map((room) => ({ ...room }));
+}
+
+function hydrateAccessControl(raw?: WardAccessControlState): WardAccessControlState {
+  const defaults = createInitialAccessControl();
+  if (!raw || typeof raw !== 'object') return defaults;
+
+  const staffMembers: WardStaffMember[] = Array.isArray(raw.staffMembers)
+    ? raw.staffMembers
+        .filter((s) => s && typeof s.id === 'string' && s.id.trim() && typeof s.name === 'string')
+        .map((s) => ({
+          id: s.id.trim(),
+          name: s.name.trim() || 'Ward Staff',
+          email: s.email?.trim() || undefined,
+          roleTitle: s.roleTitle?.trim() || 'Staff Nurse',
+          status: s.status === 'inactive' ? 'inactive' : 'active',
+          taskPermissions: s.taskPermissions && typeof s.taskPermissions === 'object' ? { ...s.taskPermissions } : {},
+          inventoryPermissions:
+            s.inventoryPermissions && typeof s.inventoryPermissions === 'object'
+              ? { ...s.inventoryPermissions }
+              : {},
+        }))
+    : defaults.staffMembers;
+
+  const validActive =
+    raw.activeProfileId === 'admin' ||
+    staffMembers.some((s) => s.id === raw.activeProfileId && s.status === 'active');
+
+  return {
+    adminUsername: raw.adminUsername?.trim() || defaults.adminUsername,
+    adminPassword: raw.adminPassword?.trim() || defaults.adminPassword,
+    adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
+    activeProfileId: validActive ? raw.activeProfileId : 'admin',
+    staffMembers,
+  };
 }
 
 function migrateLegacyIvMedsInventory(
@@ -577,6 +615,7 @@ function loadInitialStore(): WardStoreData {
           ...initial,
           ...parsed,
           storeRooms: hydrateStoreRooms(parsed.storeRooms),
+          accessControl: hydrateAccessControl(parsed.accessControl),
           inventory: migratedInventory,
           environmentalChecks: migrateLegacyEnvironmentalChecks(parsed.environmentalChecks, today),
           environmentalRoundMeta: hydrateEnvironmentalRoundMeta(
@@ -1902,6 +1941,142 @@ export function useWardStore() {
     });
   };
 
+  // --- Admin User & Staff Module Assignments ---
+  const switchActiveProfile = (profileId: string) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const isValid =
+        profileId === 'admin' ||
+        current.staffMembers.some((s) => s.id === profileId && s.status === 'active');
+      if (!isValid) return prev;
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          activeProfileId: profileId,
+        },
+      };
+    });
+  };
+
+  const addStaffMember = (member: Omit<WardStaffMember, 'id'>): string => {
+    const newId = `staff-${Date.now().toString(36)}`;
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          staffMembers: [
+            ...current.staffMembers,
+            {
+              ...member,
+              id: newId,
+              name: member.name.trim(),
+              roleTitle: member.roleTitle.trim() || 'Staff Nurse',
+              email: member.email?.trim() || undefined,
+            },
+          ],
+        },
+      };
+    });
+    return newId;
+  };
+
+  const updateStaffMember = (
+    staffId: string,
+    patch: Partial<Omit<WardStaffMember, 'id'>>
+  ) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const updatedStaff = current.staffMembers.map((s) =>
+        s.id === staffId ? { ...s, ...patch } : s
+      );
+      const activeStillValid =
+        current.activeProfileId === 'admin' ||
+        updatedStaff.some((s) => s.id === current.activeProfileId && s.status === 'active');
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          activeProfileId: activeStillValid ? current.activeProfileId : 'admin',
+          staffMembers: updatedStaff,
+        },
+      };
+    });
+  };
+
+  const deleteStaffMember = (staffId: string) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          activeProfileId: current.activeProfileId === staffId ? 'admin' : current.activeProfileId,
+          staffMembers: current.staffMembers.filter((s) => s.id !== staffId),
+        },
+      };
+    });
+  };
+
+  const setStaffModulePermission = (
+    staffId: string,
+    group: 'task' | 'inventory',
+    moduleKey: string,
+    level: PermissionLevel
+  ) => {
+    // Staff assignments are capped at 'edit' (Admin holds full Add/Delete authority)
+    const safeLevel: PermissionLevel = level === 'full' ? 'edit' : level;
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          staffMembers: current.staffMembers.map((s) => {
+            if (s.id !== staffId) return s;
+            if (group === 'task') {
+              return {
+                ...s,
+                taskPermissions: {
+                  ...s.taskPermissions,
+                  [moduleKey]: safeLevel,
+                },
+              };
+            }
+            return {
+              ...s,
+              inventoryPermissions: {
+                ...s.inventoryPermissions,
+                [moduleKey]: safeLevel,
+              },
+            };
+          }),
+        },
+      };
+    });
+  };
+
+  const updateAdminCredentials = (patch: {
+    adminDisplayName?: string;
+    adminUsername?: string;
+    adminPassword?: string;
+  }) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          adminDisplayName: patch.adminDisplayName?.trim() || current.adminDisplayName,
+          adminUsername: patch.adminUsername?.trim() || current.adminUsername,
+          adminPassword: patch.adminPassword?.trim() || current.adminPassword,
+        },
+      };
+    });
+  };
+
   // --- Backup & Reset ---
   const importBackupData = (imported: WardStoreData) => {
     const initial = createInitialWardData();
@@ -1987,6 +2162,7 @@ export function useWardStore() {
       ivMedsAuditMeta: hydrateIvMedsAuditMeta(imported.ivMedsAuditMeta, today),
       sectionMeta: hydrateSectionMeta(imported.sectionMeta, today),
       storeRooms: hydrateStoreRooms(imported.storeRooms),
+      accessControl: hydrateAccessControl(imported.accessControl),
       lastBackupDate: today,
     });
   };
@@ -2055,6 +2231,12 @@ export function useWardStore() {
     deleteStoreRoom,
     populateStoreRoomWithCatalog,
     copyStoreRoomItems,
+    switchActiveProfile,
+    addStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
+    setStaffModulePermission,
+    updateAdminCredentials,
     importBackupData,
     markBackupDone,
     resetToInitialData,

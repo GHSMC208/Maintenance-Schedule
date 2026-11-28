@@ -1,3 +1,5 @@
+import type { PermissionLevel } from './auth';
+
 export type WardUnit = 'CCU' | 'SD' | 'General Ward' | 'All Units';
 
 export type TaskFrequency = 'weekly' | 'monthly';
@@ -456,11 +458,30 @@ export interface IvMedsAuditMeta {
   notes: string;
 }
 
+export interface WardStaffMember {
+  id: string;
+  name: string;
+  email?: string;
+  roleTitle: string;
+  status: 'active' | 'inactive';
+  taskPermissions: Record<string, PermissionLevel>;
+  inventoryPermissions: Record<string, PermissionLevel>;
+}
+
+export interface WardAccessControlState {
+  adminUsername: string;
+  adminPassword: string;
+  adminDisplayName: string;
+  activeProfileId: string; // 'admin' or WardStaffMember.id
+  staffMembers: WardStaffMember[];
+}
+
 export interface WardStoreData {
   wardName: string;
   defaultInspector: string;
   customCategories: CategoryMeta[];
   storeRooms?: StoreRoomList[];
+  accessControl?: WardAccessControlState;
   tasks: ScheduleTask[];
   inventory: InventoryItem[];
   environmentalChecks: EnvironmentalCheckItem[];
