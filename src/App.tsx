@@ -553,14 +553,16 @@ export default function App() {
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setReportModalOpen(true)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${activeTheme.primaryBtn}`}
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Reports &amp; Backup
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setReportModalOpen(true)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${activeTheme.primaryBtn}`}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Reports &amp; Backup
+                  </button>
+                )}
               </div>
             </div>
           </header>
@@ -872,9 +874,9 @@ export default function App() {
           </footer>
         </div>
 
-        {/* Reports, Settings & Backup Modal */}
+        {/* Reports, Settings & Backup Modal (Admin Only) */}
         <DataReportModal
-          open={reportModalOpen}
+          open={isAdmin && reportModalOpen}
           onClose={() => setReportModalOpen(false)}
           data={data}
           categories={allCategories}
