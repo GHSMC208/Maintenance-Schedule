@@ -217,6 +217,7 @@ export function getCategoryColorKey(categoryId: string): ModuleColorKey {
 }
 
 export function getNavTheme(nav: string): ModuleThemeTokens {
+  if (nav === 'my-tasks') return MODULE_THEMES.emerald;
   if (nav === 'schedule') return MODULE_THEMES.teal;
   if (nav === 'crash-cart') return MODULE_THEMES.rose;
   if (nav === 'pharmacy-forms') return MODULE_THEMES.indigo;

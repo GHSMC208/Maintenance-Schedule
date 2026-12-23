@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Siren,
   Stethoscope,
+  UserCheck,
   Wind,
   Wrench,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import type { CategoryMeta } from '../types/ward';
 import { getCategoryColorKey, MODULE_THEMES } from '../utils/moduleTheme';
 
 export type NavSectionId =
+  | 'my-tasks'
   | 'schedule'
   | 'crash-cart'
   | 'pharmacy-forms'
@@ -48,6 +50,8 @@ interface SidebarProps {
   allowedInventoryIds?: Set<string>;
   editableModuleKeys?: Set<string>;
   staffCount?: number;
+  activeStaffName?: string;
+  myCurrentMonthTaskCount?: number;
 }
 
 function getCategoryIcon(id: string) {
@@ -89,6 +93,8 @@ export function Sidebar({
   allowedInventoryIds,
   editableModuleKeys,
   staffCount = 0,
+  activeStaffName,
+  myCurrentMonthTaskCount = 0,
 }: SidebarProps) {
   const opsItems: Array<{
     id: NavSectionId;
@@ -177,6 +183,43 @@ export function Sidebar({
 
       {/* Navigation Sections */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Ward Modules">
+        {/* Signed-In Staff Personal Plan */}
+        {!isAdmin && activeStaffName && (
+          <div>
+            <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700/85">
+              My Workspace
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectNav('my-tasks')}
+              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
+                activeNav === 'my-tasks'
+                  ? MODULE_THEMES.emerald.navActive
+                  : `text-slate-700 ${MODULE_THEMES.emerald.navHover}`
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                    activeNav === 'my-tasks'
+                      ? MODULE_THEMES.emerald.iconSolid
+                      : MODULE_THEMES.emerald.iconSoft
+                  }`}
+                >
+                  <UserCheck className="w-4 h-4" />
+                </span>
+                <span className="truncate">My Monthly &amp; Yearly Plan</span>
+              </span>
+              <span
+                className="font-mono tabular-nums text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 ml-2"
+                title="Assigned tasks this month"
+              >
+                {myCurrentMonthTaskCount}
+              </span>
+            </button>
+          </div>
+        )}
+
         {/* Core Schedule & Rounds */}
         {visibleOpsItems.length > 0 && (
           <div>

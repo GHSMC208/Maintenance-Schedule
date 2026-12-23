@@ -30,6 +30,7 @@ import { OxygenCylinderView } from './components/OxygenCylinderView';
 import { PharmacyFormsView } from './components/PharmacyFormsView';
 import { RecordHistoryView } from './components/RecordHistoryView';
 import { type NavSectionId, Sidebar } from './components/Sidebar';
+import { StaffMyPlanView } from './components/StaffMyPlanView';
 import {
   CORE_CATEGORIES,
   createInitialAccessControl,
@@ -133,7 +134,7 @@ export default function App() {
   const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
   const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
   const currentMonthLabel = `${SHORT_MONTH_NAMES[currentMonth - 1]} ${currentYear}`;
-  const [activeNav, setActiveNav] = useState<NavSectionId>('schedule');
+  const [activeNav, setActiveNav] = useState<NavSectionId>('my-tasks');
   const [equipmentTabOnOpen, setEquipmentTabOnOpen] = useState<'inventory' | 'maintenance'>(
     'inventory'
   );
@@ -237,12 +238,19 @@ export default function App() {
     return set;
   }, [isAdmin, activeStaff, accessControl.annualPlan, currentYear, currentMonth, allCategories, activeStaffIdSet]);
 
-  // Ensure activeNav is always permitted for the active user (admin-staff is Admin-only)
+  // Ensure activeNav is always permitted for the active user (admin-staff is Admin-only; my-tasks is Staff-only)
   const effectiveActiveNav = useMemo<NavSectionId | null>(() => {
-    if (isAdmin) return activeNav;
-    if (activeNav === 'admin-staff') return 'schedule';
+    if (isAdmin) {
+      return activeNav === 'my-tasks' ? 'schedule' : activeNav;
+    }
+    if (activeNav === 'admin-staff') {
+      return activeStaff ? 'my-tasks' : 'schedule';
+    }
+    if (activeNav === 'my-tasks' && !activeStaff) {
+      return 'schedule';
+    }
     return activeNav;
-  }, [isAdmin, activeNav]);
+  }, [isAdmin, activeNav, activeStaff]);
 
   // Live operational counters for sidebar and overview strip
   const metrics = useMemo(() => {
@@ -300,6 +308,7 @@ export default function App() {
   }, [effectiveActiveNav, allCategories]);
 
   const breadcrumbTitle = useMemo(() => {
+    if (effectiveActiveNav === 'my-tasks') return 'My Monthly & Yearly Plan';
     if (effectiveActiveNav === 'admin-staff') return 'Admin & Staff Assignments';
     if (effectiveActiveNav === 'schedule') return 'Weekly & Monthly Schedule';
     if (effectiveActiveNav === 'crash-cart') return 'Crash Cart Weekly Check (Appendix 2)';
@@ -369,12 +378,14 @@ export default function App() {
 
   const handleSwitchToStaff = (staffId: string) => {
     switchActiveProfile(staffId);
+    setActiveNav('my-tasks');
     setProfileModalOpen(false);
   };
 
   const handleSignOutAdmin = () => {
     const firstActiveStaff = accessControl.staffMembers.find((s) => s.status === 'active');
     switchActiveProfile(firstActiveStaff ? firstActiveStaff.id : '');
+    setActiveNav(firstActiveStaff ? 'my-tasks' : 'schedule');
     setProfileModalOpen(false);
   };
 
@@ -413,6 +424,8 @@ export default function App() {
             allowedInventoryIds={allowedInventoryIds}
             editableModuleKeys={editableModuleKeys}
             staffCount={activeStaffCount}
+            activeStaffName={activeStaff?.name}
+            myCurrentMonthTaskCount={editableModuleKeys.size}
           />
         </div>
 
@@ -445,6 +458,8 @@ export default function App() {
                 allowedInventoryIds={allowedInventoryIds}
                 editableModuleKeys={editableModuleKeys}
                 staffCount={activeStaffCount}
+                activeStaffName={activeStaff?.name}
+                myCurrentMonthTaskCount={editableModuleKeys.size}
               />
               <button
                 type="button"
@@ -479,11 +494,13 @@ export default function App() {
                   <span
                     className={`font-medium whitespace-nowrap hidden sm:inline ${activeTheme.accentText}`}
                   >
-                    {effectiveActiveNav === 'admin-staff'
-                      ? 'Administration'
-                      : isMonthlyAssignedNav(effectiveActiveNav)
-                        ? 'Inventory & Expiry'
-                        : 'Ward Operations'}
+                    {effectiveActiveNav === 'my-tasks'
+                      ? 'My Workspace'
+                      : effectiveActiveNav === 'admin-staff'
+                        ? 'Administration'
+                        : isMonthlyAssignedNav(effectiveActiveNav)
+                          ? 'Inventory & Expiry'
+                          : 'Ward Operations'}
                   </span>
                   <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                     /
@@ -629,6 +646,17 @@ export default function App() {
                   )}
                 </div>
               </div>
+            )}
+
+            {effectiveActiveNav === 'my-tasks' && !isAdmin && activeStaff && (
+              <StaffMyPlanView
+                staff={activeStaff}
+                accessControl={accessControl}
+                categories={allCategories}
+                categoryAlertCounts={metrics.categoryAlertCounts}
+                envAlertCount={metrics.envAlertCount}
+                onNavigate={handleSelectNav}
+              />
             )}
 
             {effectiveActiveNav === 'admin-staff' && isAdmin && (
