@@ -468,6 +468,132 @@ export interface WardStaffMember {
   inventoryPermissions: Record<string, PermissionLevel>;
 }
 
+export interface MonthlyInventoryCategorySummary {
+  categoryId: string;
+  categoryLabel: string;
+  total: number;
+  expired: number;
+  expiringSoon: number;
+  lowStock: number;
+}
+
+export interface MonthlyRecordSnapshot {
+  monthKey: string; // YYYY-MM (e.g., "2026-12")
+  label: string; // e.g., "December 2026"
+  savedAt: string; // ISO timestamp
+  savedBy: string;
+  autoSaved?: boolean;
+  summary: {
+    tasksCompleted: number;
+    tasksFollowUp: number;
+    tasksTotal: number;
+    inventoryTotal: number;
+    expiredCount: number;
+    expiringSoonCount: number;
+    lowStockCount: number;
+    crashCartsChecked: number;
+    crashCartsTotal: number;
+    environmentalPass: number;
+    environmentalActionNeeded: number;
+    environmentalTotal: number;
+    oxygenCheckedCount: number;
+    oxygenCriticalCount: number;
+    oxygenTotal: number;
+    maintenanceOpen: number;
+    maintenanceResolved: number;
+  };
+  details: {
+    inventoryByCategory: MonthlyInventoryCategorySummary[];
+    tasks: Array<{
+      id: string;
+      title: string;
+      category: string;
+      unit: WardUnit;
+      frequency: TaskFrequency;
+      status: TaskStatus;
+      lastCompletedDate: string | null;
+      lastInspector: string | null;
+      dueDate: string;
+    }>;
+    inventoryAlerts: Array<{
+      id: string;
+      name: string;
+      categoryId: string;
+      categoryLabel: string;
+      unit: 'CCU' | 'SD' | 'General Ward';
+      quantity: number;
+      parLevel: number;
+      expiryDate: string | null;
+      issue: 'Expired' | 'Expiring Soon' | 'Low Stock';
+      lastCheckedBy: string;
+    }>;
+    crashCarts: Array<{
+      id: string;
+      cartTitle: string;
+      checkDate: string;
+      lockNumber: string;
+      weeklyCheck: boolean;
+      staffNurseName: string;
+    }>;
+    environmentalIssues: Array<{
+      id: string;
+      section: string;
+      title: string;
+      location: string;
+      result: RoundCheckResult;
+      inspector: string | null;
+      notes: string;
+    }>;
+    oxygenLogs: Array<{
+      id: string;
+      cylinderCode: string;
+      checkedDate: string;
+      inspector: string;
+      pressurePsi: number;
+      valvePass: boolean;
+      securedPass: boolean;
+    }>;
+    maintenanceTickets: Array<{
+      id: string;
+      title: string;
+      department: string;
+      priority: TicketPriority;
+      status: TicketStatus;
+      reportedDate: string;
+      resolvedDate: string | null;
+      reportedBy: string;
+    }>;
+  };
+}
+
+export type HistoryModuleTag =
+  | 'Ward Tasks'
+  | 'Inventory & Expiry'
+  | 'Crash Cart'
+  | 'Pharmacy Forms'
+  | 'Environmental & Fire'
+  | 'Oxygen Cylinders'
+  | 'Maintenance'
+  | 'Record Archive';
+
+export interface RecordHistoryLogEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  monthKey: string; // YYYY-MM
+  timestamp: string; // ISO string
+  module: HistoryModuleTag;
+  action: string;
+  summary: string;
+  actor: string;
+}
+
+export interface HistoryRetentionMeta {
+  retentionMonths: number; // Always 6 months rolling
+  lastPrunedAt: string | null;
+  lastDeletedMonths: string[];
+  lastDeletedEntriesCount: number;
+}
+
 export interface WardAccessControlState {
   adminUsername: string;
   adminPassword: string;
@@ -482,6 +608,9 @@ export interface WardStoreData {
   customCategories: CategoryMeta[];
   storeRooms?: StoreRoomList[];
   accessControl?: WardAccessControlState;
+  monthlyHistory?: MonthlyRecordSnapshot[];
+  activityHistory?: RecordHistoryLogEntry[];
+  historyRetentionMeta?: HistoryRetentionMeta;
   tasks: ScheduleTask[];
   inventory: InventoryItem[];
   environmentalChecks: EnvironmentalCheckItem[];

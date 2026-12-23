@@ -22,6 +22,7 @@ import { MaintenanceFollowUpView } from './components/MaintenanceFollowUpView';
 import { OverviewScheduleView } from './components/OverviewScheduleView';
 import { OxygenCylinderView } from './components/OxygenCylinderView';
 import { PharmacyFormsView } from './components/PharmacyFormsView';
+import { RecordHistoryView } from './components/RecordHistoryView';
 import { type NavSectionId, Sidebar } from './components/Sidebar';
 import { CORE_CATEGORIES, createInitialAccessControl } from './data/initialWardData';
 import { createInitialIvMedsAuditMeta } from './data/ivMedsSeed';
@@ -107,6 +108,9 @@ export default function App() {
     deleteStaffMember,
     setStaffModulePermission,
     updateAdminCredentials,
+    saveMonthlySnapshot,
+    runSixMonthRetentionCleanup,
+    deleteMonthlySnapshot,
     importBackupData,
     markBackupDone,
     resetToInitialData,
@@ -266,6 +270,7 @@ export default function App() {
     if (effectiveActiveNav === 'environmental') return 'Environmental Round & Fire Safety';
     if (effectiveActiveNav === 'oxygen') return 'Weekly Oxygen Cylinders Tool';
     if (effectiveActiveNav === 'maintenance') return 'Maintenance Follow-Up';
+    if (effectiveActiveNav === 'history') return 'Record History (6 Months)';
     if (activeCategory) return activeCategory.label;
     return 'Assigned Ward Tasks';
   }, [effectiveActiveNav, activeCategory]);
@@ -369,6 +374,7 @@ export default function App() {
             envAlertCount={metrics.envAlertCount}
             oxygenAlertCount={metrics.oxygenAlertCount}
             openTicketCount={metrics.openTicketCount}
+            historyMonthCount={data.monthlyHistory?.length || 0}
             onOpenNewCategory={() => {
               if (isAdmin) setShowNewCategoryModal(true);
             }}
@@ -398,6 +404,7 @@ export default function App() {
                 envAlertCount={metrics.envAlertCount}
                 oxygenAlertCount={metrics.oxygenAlertCount}
                 openTicketCount={metrics.openTicketCount}
+                historyMonthCount={data.monthlyHistory?.length || 0}
                 onOpenNewCategory={() => {
                   setMobileMenuOpen(false);
                   if (isAdmin) setShowNewCategoryModal(true);
@@ -445,7 +452,10 @@ export default function App() {
                   <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                     /
                   </span>
-                  <h1 className="font-semibold text-slate-900 truncate">{breadcrumbTitle}</h1>
+                  <h1 className="font-semibold text-slate-900 truncate">
+                    {breadcrumbTitle}{' '}
+                    <span className="font-medium text-slate-600">(Ward 208)</span>
+                  </h1>
                 </div>
               </div>
 
@@ -760,7 +770,32 @@ export default function App() {
                 }}
               />
             )}
+
+            {effectiveActiveNav === 'history' && (
+              <RecordHistoryView
+                wardName={data.wardName}
+                defaultInspector={effectiveInspector}
+                permission={getTaskPermission('history')}
+                monthlyHistory={data.monthlyHistory || []}
+                activityHistory={data.activityHistory || []}
+                retentionMeta={data.historyRetentionMeta}
+                onSaveSnapshot={saveMonthlySnapshot}
+                onRunCleanup={runSixMonthRetentionCleanup}
+                onDeleteMonth={deleteMonthlySnapshot}
+              />
+            )}
           </main>
+
+          {/* Application Copyright Footer */}
+          <footer className="no-print border-t border-slate-200/80 bg-white/75 backdrop-blur-sm px-6 py-3">
+            <div className="max-w-[1380px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+              <span>
+                &copy; {new Date().getFullYear()}{' '}
+                <span className="font-semibold text-slate-700">Ward 208</span>. All rights reserved.
+              </span>
+              <span className="text-[11px] text-slate-400">WardCare Schedule</span>
+            </div>
+          </footer>
         </div>
 
         {/* Reports, Settings & Backup Modal */}

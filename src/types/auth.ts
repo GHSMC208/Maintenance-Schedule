@@ -18,7 +18,8 @@ export type TaskModuleKey =
   | 'pharmacy-forms'
   | 'environmental'
   | 'oxygen'
-  | 'maintenance';
+  | 'maintenance'
+  | 'history';
 
 export interface TaskModuleDefinition {
   id: TaskModuleKey;
@@ -56,6 +57,11 @@ export const TASK_MODULE_DEFINITIONS: TaskModuleDefinition[] = [
     id: 'maintenance',
     label: 'Maintenance Follow-Up',
     description: 'Biomedical, Fire Safety, Facilities/HVAC tickets and repair synchronization.',
+  },
+  {
+    id: 'history',
+    label: 'Record History (6 Months)',
+    description: 'Rolling 6-month monthly audit archive and activity log with automatic earlier-month deletion.',
   },
 ];
 

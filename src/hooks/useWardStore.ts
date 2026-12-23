@@ -64,6 +64,7 @@ import type {
   EnvironmentalRoundMeta,
   EquipmentMaintenanceLogEntry,
   EquipmentStatus,
+  HistoryModuleTag,
   InventoryItem,
   IvMedsAuditMeta,
   MaintenanceTicket,
@@ -86,6 +87,15 @@ import type {
   WeeklyStockFormId,
 } from '../types/ward';
 import { addDaysIso, addMonthsIso, getTodayIso } from '../utils/dateUtils';
+import {
+  buildMonthlySnapshot,
+  createHistoryLogEntry,
+  createInitialSixMonthHistory,
+  formatMonthKeyLabel,
+  getMonthKey,
+  HISTORY_RETENTION_MONTHS,
+  pruneHistoryToSixMonths,
+} from '../utils/historyRetention';
 import { syncPharmacyFormItemsIntoIvMeds } from '../utils/ivMedsSync';
 import {
   isoToSlashDate,
@@ -183,7 +193,13 @@ function hydrateAccessControl(
           email: s.email?.trim() || undefined,
           roleTitle: s.roleTitle?.trim() || 'Staff Nurse',
           status: s.status === 'inactive' ? 'inactive' : 'active',
-          taskPermissions: s.taskPermissions && typeof s.taskPermissions === 'object' ? { ...s.taskPermissions } : {},
+          taskPermissions:
+            s.taskPermissions && typeof s.taskPermissions === 'object'
+              ? {
+                  history: 'view',
+                  ...s.taskPermissions,
+                }
+              : { history: 'view' },
           inventoryPermissions:
             s.inventoryPermissions && typeof s.inventoryPermissions === 'object'
               ? { ...s.inventoryPermissions }
@@ -208,6 +224,133 @@ function hydrateAccessControl(
     adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
     activeProfileId: resolvedProfileId,
     staffMembers,
+  };
+}
+
+function hydrateAndPruneHistory(
+  store: WardStoreData,
+  today: string
+): Pick<WardStoreData, 'monthlyHistory' | 'activityHistory' | 'historyRetentionMeta' | 'oxygenLogs'> {
+  const categories = [...CORE_CATEGORIES, ...(store.customCategories || [])];
+  const hasMonthly = Array.isArray(store.monthlyHistory) && store.monthlyHistory.length > 0;
+  const seeded = hasMonthly ? null : createInitialSixMonthHistory(store, categories, today);
+
+  const rawMonthly = hasMonthly ? store.monthlyHistory! : seeded!.monthlyHistory;
+  const rawActivity = Array.isArray(store.activityHistory)
+    ? store.activityHistory
+    : seeded?.activityHistory || [];
+
+  // Ensure current calendar month exists in monthlyHistory
+  const currentMonthKey = getMonthKey(today);
+  const hasCurrentMonth = rawMonthly.some((snap) => snap.monthKey === currentMonthKey);
+  const withCurrentMonth = hasCurrentMonth
+    ? rawMonthly
+    : [
+        buildMonthlySnapshot(
+          store,
+          categories,
+          currentMonthKey,
+          store.defaultInspector || 'Ward Admin',
+          today,
+          true
+        ),
+        ...rawMonthly,
+      ];
+
+  const pruned = pruneHistoryToSixMonths({
+    monthlyHistory: withCurrentMonth,
+    activityHistory: rawActivity,
+    oxygenLogs: Array.isArray(store.oxygenLogs) ? store.oxygenLogs : [],
+    referenceDateIso: today,
+    maxMonths: HISTORY_RETENTION_MONTHS,
+  });
+
+  const prevMeta = store.historyRetentionMeta;
+  const hadAutoDeletions = pruned.deletedMonths.length > 0 || pruned.deletedEntriesCount > 0;
+
+  return {
+    monthlyHistory: pruned.monthlyHistory,
+    activityHistory: pruned.activityHistory,
+    oxygenLogs: pruned.oxygenLogs,
+    historyRetentionMeta: {
+      retentionMonths: HISTORY_RETENTION_MONTHS,
+      lastPrunedAt: hadAutoDeletions
+        ? new Date().toISOString()
+        : prevMeta?.lastPrunedAt || new Date().toISOString(),
+      lastDeletedMonths: hadAutoDeletions
+        ? pruned.deletedMonths
+        : prevMeta?.lastDeletedMonths || [],
+      lastDeletedEntriesCount: hadAutoDeletions
+        ? pruned.deletedEntriesCount
+        : prevMeta?.lastDeletedEntriesCount || 0,
+    },
+  };
+}
+
+function appendHistoryEvent(
+  prev: WardStoreData,
+  event: {
+    module: HistoryModuleTag;
+    action: string;
+    summary: string;
+    actor?: string;
+    date?: string;
+  }
+): Pick<WardStoreData, 'monthlyHistory' | 'activityHistory' | 'oxygenLogs' | 'historyRetentionMeta'> {
+  const today = event.date || getTodayIso();
+  const actor = event.actor?.trim() || prev.defaultInspector || 'Ward Admin';
+  const entry = createHistoryLogEntry({
+    date: today,
+    module: event.module,
+    action: event.action,
+    summary: event.summary,
+    actor,
+  });
+
+  const categories = [...CORE_CATEGORIES, ...(prev.customCategories || [])];
+  const currentMonthKey = getMonthKey(today);
+  const updatedCurrentSnap = buildMonthlySnapshot(
+    prev,
+    categories,
+    currentMonthKey,
+    actor,
+    today,
+    true
+  );
+
+  const existingMonthly = Array.isArray(prev.monthlyHistory) ? prev.monthlyHistory : [];
+  const nextMonthly = [
+    updatedCurrentSnap,
+    ...existingMonthly.filter((snap) => snap.monthKey !== currentMonthKey),
+  ];
+
+  const pruned = pruneHistoryToSixMonths({
+    monthlyHistory: nextMonthly,
+    activityHistory: [entry, ...(prev.activityHistory || [])],
+    oxygenLogs: prev.oxygenLogs || [],
+    referenceDateIso: today,
+    maxMonths: HISTORY_RETENTION_MONTHS,
+  });
+
+  const prevMeta = prev.historyRetentionMeta;
+  const hadDeletions = pruned.deletedMonths.length > 0 || pruned.deletedEntriesCount > 0;
+
+  return {
+    monthlyHistory: pruned.monthlyHistory,
+    activityHistory: pruned.activityHistory,
+    oxygenLogs: pruned.oxygenLogs,
+    historyRetentionMeta: {
+      retentionMonths: HISTORY_RETENTION_MONTHS,
+      lastPrunedAt: hadDeletions
+        ? new Date().toISOString()
+        : prevMeta?.lastPrunedAt || new Date().toISOString(),
+      lastDeletedMonths: hadDeletions
+        ? pruned.deletedMonths
+        : prevMeta?.lastDeletedMonths || [],
+      lastDeletedEntriesCount: hadDeletions
+        ? pruned.deletedEntriesCount
+        : prevMeta?.lastDeletedEntriesCount || 0,
+    },
   };
 }
 
@@ -621,7 +764,7 @@ function loadInitialStore(): WardStoreData {
           parsed.defaultInspector || initial.defaultInspector,
           today
         );
-        return {
+        const hydratedBase: WardStoreData = {
           ...initial,
           ...parsed,
           storeRooms: hydrateStoreRooms(parsed.storeRooms),
@@ -644,6 +787,10 @@ function loadInitialStore(): WardStoreData {
           },
           ivMedsAuditMeta: hydrateIvMedsAuditMeta(parsed.ivMedsAuditMeta, today),
           sectionMeta: hydrateSectionMeta(parsed.sectionMeta, today),
+        };
+        return {
+          ...hydratedBase,
+          ...hydrateAndPruneHistory(hydratedBase, today),
         };
       }
     }
@@ -704,16 +851,16 @@ export function useWardStore() {
     notes?: string
   ) => {
     const today = getTodayIso();
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
+    setData((prev) => {
+      const targetTask = prev.tasks.find((t) => t.id === taskId);
+      const nextTasks = prev.tasks.map((t) => {
         if (t.id !== taskId) return t;
         if (outcome === 'completed') {
           const nextDue =
             t.frequency === 'weekly' ? addDaysIso(today, 7) : addMonthsIso(today, 1);
           return {
             ...t,
-            status: 'completed',
+            status: 'completed' as const,
             lastCompletedDate: today,
             lastInspector: inspector || prev.defaultInspector,
             dueDate: nextDue,
@@ -722,12 +869,21 @@ export function useWardStore() {
         }
         return {
           ...t,
-          status: 'follow-up',
+          status: 'follow-up' as const,
           lastInspector: inspector || prev.defaultInspector,
           notes: notes !== undefined ? notes : t.notes,
         };
-      }),
-    }));
+      });
+      const updated = { ...prev, tasks: nextTasks };
+      const hist = appendHistoryEvent(updated, {
+        module: 'Ward Tasks',
+        action: outcome === 'completed' ? 'Task Completed' : 'Task Follow-Up Flagged',
+        summary: `${targetTask?.title || taskId}${notes ? ` — ${notes}` : ''}`,
+        actor: inspector || prev.defaultInspector,
+        date: today,
+      });
+      return { ...updated, ...hist };
+    });
   };
 
   const reopenTask = (taskId: string) => {
@@ -823,9 +979,9 @@ export function useWardStore() {
 
   const verifyInventoryItem = (itemId: string, inspector: string) => {
     const today = getTodayIso();
-    setData((prev) => ({
-      ...prev,
-      inventory: prev.inventory.map((it) =>
+    setData((prev) => {
+      const target = prev.inventory.find((it) => it.id === itemId);
+      const nextInventory = prev.inventory.map((it) =>
         it.id === itemId
           ? {
               ...it,
@@ -833,8 +989,17 @@ export function useWardStore() {
               lastCheckedBy: inspector || prev.defaultInspector,
             }
           : it
-      ),
-    }));
+      );
+      const updated = { ...prev, inventory: nextInventory };
+      const hist = appendHistoryEvent(updated, {
+        module: 'Inventory & Expiry',
+        action: 'Item Verified',
+        summary: `${target?.name || itemId} (${target?.unit || 'Ward'}) checked & verified.`,
+        actor: inspector || prev.defaultInspector,
+        date: today,
+      });
+      return { ...updated, ...hist };
+    });
   };
 
   // --- Medical Equipment Maintenance & Repair Log ---
@@ -2167,7 +2332,7 @@ export function useWardStore() {
       imported.defaultInspector || initial.defaultInspector,
       today
     );
-    setData({
+    const importedBase: WardStoreData = {
       ...initial,
       ...imported,
       inventory: nextInventory,
@@ -2189,8 +2354,172 @@ export function useWardStore() {
       ivMedsAuditMeta: hydrateIvMedsAuditMeta(imported.ivMedsAuditMeta, today),
       sectionMeta: hydrateSectionMeta(imported.sectionMeta, today),
       storeRooms: hydrateStoreRooms(imported.storeRooms),
-      accessControl: hydrateAccessControl(imported.accessControl),
+      accessControl: hydrateAccessControl(imported.accessControl, true),
       lastBackupDate: today,
+    };
+    setData({
+      ...importedBase,
+      ...hydrateAndPruneHistory(importedBase, today),
+    });
+  };
+
+  // --- 6-Month Rolling Record History & Auto-Delete Earlier Months ---
+  const saveMonthlySnapshot = (
+    targetMonthKey?: string,
+    actor?: string
+  ): { monthKey: string; deletedMonths: string[] } => {
+    const today = getTodayIso();
+    const monthKey = targetMonthKey && /^\d{4}-\d{2}$/.test(targetMonthKey)
+      ? targetMonthKey
+      : getMonthKey(today);
+    let deletedMonthsResult: string[] = [];
+
+    setData((prev) => {
+      const categories = [...CORE_CATEGORIES, ...(prev.customCategories || [])];
+      const savedBy = actor?.trim() || prev.defaultInspector || 'Ward Admin';
+      const snap = buildMonthlySnapshot(prev, categories, monthKey, savedBy, today, false);
+      const existing = Array.isArray(prev.monthlyHistory) ? prev.monthlyHistory : [];
+      const mergedMonthly = [snap, ...existing.filter((m) => m.monthKey !== monthKey)];
+
+      const logEntry = createHistoryLogEntry({
+        date: today,
+        module: 'Record Archive',
+        action: 'Monthly Record Archived',
+        summary: `Saved ${formatMonthKeyLabel(monthKey)} snapshot (${snap.summary.tasksCompleted}/${snap.summary.tasksTotal} tasks, ${snap.summary.inventoryTotal} inventory items).`,
+        actor: savedBy,
+      });
+
+      const pruned = pruneHistoryToSixMonths({
+        monthlyHistory: mergedMonthly,
+        activityHistory: [logEntry, ...(prev.activityHistory || [])],
+        oxygenLogs: prev.oxygenLogs || [],
+        referenceDateIso: today,
+        maxMonths: HISTORY_RETENTION_MONTHS,
+      });
+
+      deletedMonthsResult = pruned.deletedMonths;
+
+      const finalActivity =
+        pruned.deletedMonths.length > 0
+          ? [
+              createHistoryLogEntry({
+                date: today,
+                module: 'Record Archive',
+                action: 'Earlier Month Auto-Deleted',
+                summary: `6-month retention enforced: permanently deleted ${pruned.deletedMonths
+                  .map(formatMonthKeyLabel)
+                  .join(', ')}.`,
+                actor: 'System Retention',
+              }),
+              ...pruned.activityHistory,
+            ]
+          : pruned.activityHistory;
+
+      return {
+        ...prev,
+        monthlyHistory: pruned.monthlyHistory,
+        activityHistory: finalActivity,
+        oxygenLogs: pruned.oxygenLogs,
+        historyRetentionMeta: {
+          retentionMonths: HISTORY_RETENTION_MONTHS,
+          lastPrunedAt: new Date().toISOString(),
+          lastDeletedMonths:
+            pruned.deletedMonths.length > 0
+              ? pruned.deletedMonths
+              : prev.historyRetentionMeta?.lastDeletedMonths || [],
+          lastDeletedEntriesCount:
+            pruned.deletedMonths.length > 0 || pruned.deletedEntriesCount > 0
+              ? pruned.deletedEntriesCount
+              : prev.historyRetentionMeta?.lastDeletedEntriesCount || 0,
+        },
+      };
+    });
+
+    return { monthKey, deletedMonths: deletedMonthsResult };
+  };
+
+  const runSixMonthRetentionCleanup = (
+    actor?: string
+  ): { deletedMonths: string[]; deletedEntriesCount: number } => {
+    const today = getTodayIso();
+    let result = { deletedMonths: [] as string[], deletedEntriesCount: 0 };
+
+    setData((prev) => {
+      const pruned = pruneHistoryToSixMonths({
+        monthlyHistory: prev.monthlyHistory || [],
+        activityHistory: prev.activityHistory || [],
+        oxygenLogs: prev.oxygenLogs || [],
+        referenceDateIso: today,
+        maxMonths: HISTORY_RETENTION_MONTHS,
+      });
+
+      result = {
+        deletedMonths: pruned.deletedMonths,
+        deletedEntriesCount: pruned.deletedEntriesCount,
+      };
+
+      const logEntry = createHistoryLogEntry({
+        date: today,
+        module: 'Record Archive',
+        action: '6-Month Retention Check',
+        summary:
+          pruned.deletedMonths.length > 0 || pruned.deletedEntriesCount > 0
+            ? `Deleted earlier data: ${pruned.deletedMonths.map(formatMonthKeyLabel).join(', ') || 'old entries'} (${pruned.deletedEntriesCount} log entries removed).`
+            : 'All stored records are within the active 6-month window. No earlier data to delete.',
+        actor: actor?.trim() || prev.defaultInspector || 'Ward Admin',
+      });
+
+      return {
+        ...prev,
+        monthlyHistory: pruned.monthlyHistory,
+        activityHistory: [logEntry, ...pruned.activityHistory],
+        oxygenLogs: pruned.oxygenLogs,
+        historyRetentionMeta: {
+          retentionMonths: HISTORY_RETENTION_MONTHS,
+          lastPrunedAt: new Date().toISOString(),
+          lastDeletedMonths:
+            pruned.deletedMonths.length > 0
+              ? pruned.deletedMonths
+              : prev.historyRetentionMeta?.lastDeletedMonths || [],
+          lastDeletedEntriesCount:
+            pruned.deletedEntriesCount > 0
+              ? pruned.deletedEntriesCount
+              : prev.historyRetentionMeta?.lastDeletedEntriesCount || 0,
+        },
+      };
+    });
+
+    return result;
+  };
+
+  const deleteMonthlySnapshot = (monthKey: string, actor?: string) => {
+    const today = getTodayIso();
+    setData((prev) => {
+      const savedBy = actor?.trim() || prev.defaultInspector || 'Ward Admin';
+      const nextMonthly = (prev.monthlyHistory || []).filter((m) => m.monthKey !== monthKey);
+      const nextActivity = (prev.activityHistory || []).filter((a) => a.monthKey !== monthKey);
+      const nextOxygenLogs = (prev.oxygenLogs || []).filter(
+        (l) => getMonthKey(l.checkedDate) !== monthKey
+      );
+      const logEntry = createHistoryLogEntry({
+        date: today,
+        module: 'Record Archive',
+        action: 'Archived Month Deleted',
+        summary: `Removed ${formatMonthKeyLabel(monthKey)} record archive and its monthly logs.`,
+        actor: savedBy,
+      });
+      return {
+        ...prev,
+        monthlyHistory: nextMonthly,
+        activityHistory: [logEntry, ...nextActivity],
+        oxygenLogs: nextOxygenLogs,
+        historyRetentionMeta: {
+          retentionMonths: HISTORY_RETENTION_MONTHS,
+          lastPrunedAt: new Date().toISOString(),
+          lastDeletedMonths: [monthKey],
+          lastDeletedEntriesCount: (prev.activityHistory || []).length - nextActivity.length,
+        },
+      };
     });
   };
 
@@ -2264,6 +2593,9 @@ export function useWardStore() {
     deleteStaffMember,
     setStaffModulePermission,
     updateAdminCredentials,
+    saveMonthlySnapshot,
+    runSixMonthRetentionCleanup,
+    deleteMonthlySnapshot,
     importBackupData,
     markBackupDone,
     resetToInitialData,

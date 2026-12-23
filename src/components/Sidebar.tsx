@@ -6,6 +6,7 @@ import {
   Flame,
   FlaskConical,
   HeartPulse,
+  History,
   Package,
   Pill,
   Plus,
@@ -25,6 +26,7 @@ export type NavSectionId =
   | 'environmental'
   | 'oxygen'
   | 'maintenance'
+  | 'history'
   | 'admin-staff'
   | `inv:${string}`;
 
@@ -39,6 +41,7 @@ interface SidebarProps {
   envAlertCount: number;
   oxygenAlertCount: number;
   openTicketCount: number;
+  historyMonthCount?: number;
   onOpenNewCategory: () => void;
   isAdmin?: boolean;
   allowedTaskIds?: Set<string>;
@@ -78,6 +81,7 @@ export function Sidebar({
   envAlertCount,
   oxygenAlertCount,
   openTicketCount,
+  historyMonthCount = 6,
   onOpenNewCategory,
   isAdmin = true,
   allowedTaskIds,
@@ -139,6 +143,14 @@ export function Sidebar({
       theme: MODULE_THEMES.amber,
       count: openTicketCount > 0 ? openTicketCount : undefined,
       countTone: 'text-amber-700',
+    },
+    {
+      id: 'history',
+      label: 'Record History (6 Mo)',
+      icon: History,
+      theme: MODULE_THEMES.emerald,
+      count: historyMonthCount,
+      countTone: 'text-emerald-700',
     },
   ];
 
@@ -304,6 +316,11 @@ export function Sidebar({
           </div>
         )}
       </nav>
+
+      {/* Application Copyright */}
+      <div className="px-4 py-3 border-t border-slate-200/80 bg-slate-50/70 text-[11px] text-slate-500 text-center">
+        &copy; {new Date().getFullYear()} <span className="font-semibold text-slate-700">Ward 208</span>. All rights reserved.
+      </div>
     </aside>
   );
 }

@@ -5,6 +5,7 @@ import type {
   WardStoreData,
 } from '../types/ward';
 import { addDaysIso, getTodayIso } from '../utils/dateUtils';
+import { createInitialSixMonthHistory } from '../utils/historyRetention';
 import { syncNearExpiryInPharmacyForms } from '../utils/nearExpirySync';
 import { createInitialBloodTrolleyItems } from './bloodTrolleySeed';
 import { createInitialCrashCarts } from './crashCartSeed';
@@ -281,6 +282,7 @@ export function createInitialAccessControl(): WardAccessControlState {
           environmental: 'view',
           oxygen: 'view',
           maintenance: 'edit',
+          history: 'edit',
         },
         inventoryPermissions: {
           equipment: 'view',
@@ -305,6 +307,7 @@ export function createInitialAccessControl(): WardAccessControlState {
           environmental: 'edit',
           oxygen: 'edit',
           maintenance: 'edit',
+          history: 'view',
         },
         inventoryPermissions: {
           equipment: 'edit',
@@ -329,6 +332,7 @@ export function createInitialAccessControl(): WardAccessControlState {
           environmental: 'none',
           oxygen: 'none',
           maintenance: 'none',
+          history: 'view',
         },
         inventoryPermissions: {
           equipment: 'none',
@@ -352,7 +356,7 @@ export function createInitialWardData(): WardStoreData {
     crashCarts
   );
 
-  return {
+  const baseData: WardStoreData = {
     wardName: 'Cardiac Care (CCU) & Step-Down (SD) Ward',
     defaultInspector: 'RN Sara Al-Mansoor',
     customCategories: [],
@@ -567,5 +571,13 @@ export function createInitialWardData(): WardStoreData {
         notes: 'Weekly check passed — GOOD/ green.',
       },
     ],
+  };
+
+  const initialHistory = createInitialSixMonthHistory(baseData, CORE_CATEGORIES, today);
+  return {
+    ...baseData,
+    monthlyHistory: initialHistory.monthlyHistory,
+    activityHistory: initialHistory.activityHistory,
+    historyRetentionMeta: initialHistory.historyRetentionMeta,
   };
 }
