@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
-import { TASK_MODULE_DEFINITIONS } from '../types/auth';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
 import { getTodayIso } from '../utils/dateUtils';
 
@@ -87,12 +86,10 @@ interface AdminStaffAssignmentsViewProps {
 }
 
 type AdminTab = 'annual-plan' | 'staff' | 'security';
-type PlanGroupFilter = 'all' | 'ops' | 'inv';
 
 interface PlanRowDef {
   moduleKey: string;
   label: string;
-  group: 'ops' | 'inv';
 }
 
 function getShortStaffDisplay(name: string): string {
@@ -123,7 +120,6 @@ export function AdminStaffAssignmentsView({
 
   const [activeTab, setActiveTab] = useState<AdminTab>('annual-plan');
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [groupFilter, setGroupFilter] = useState<PlanGroupFilter>('all');
   const [moduleSearch, setModuleSearch] = useState('');
   const [rotateStaffPerTask, setRotateStaffPerTask] = useState<number>(2);
   const [copySourceMonth, setCopySourceMonth] = useState<number>(currentMonth);
@@ -169,27 +165,26 @@ export function AdminStaffAssignmentsView({
   }, [accessControl.staffMembers]);
 
   const allPlanRows = useMemo<PlanRowDef[]>(() => {
-    const ops: PlanRowDef[] = TASK_MODULE_DEFINITIONS.map((m) => ({
-      moduleKey: m.id,
-      label: m.label,
-      group: 'ops',
-    }));
     const inv: PlanRowDef[] = categories.map((c) => ({
       moduleKey: `inv:${c.id}`,
       label: c.shortLabel || c.label,
-      group: 'inv',
     }));
-    return [...ops, ...inv];
+    return [
+      ...inv,
+      {
+        moduleKey: 'environmental',
+        label: 'Environmental & Fire',
+      },
+    ];
   }, [categories]);
 
   const filteredPlanRows = useMemo(() => {
     const q = moduleSearch.trim().toLowerCase();
     return allPlanRows.filter((row) => {
-      if (groupFilter !== 'all' && row.group !== groupFilter) return false;
       if (q && !row.label.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [allPlanRows, groupFilter, moduleSearch]);
+  }, [allPlanRows, moduleSearch]);
 
   const yearPlan = accessControl.annualPlan?.[selectedYear] || {};
 
@@ -372,10 +367,11 @@ export function AdminStaffAssignmentsView({
               Full Year Staff Plan &amp; Admin Control
             </h2>
             <p className="text-sm text-violet-100/95 max-w-2xl">
-              Assign <strong>1–4 staff members</strong> to each Ward Operations task and Inventory
-              &amp; Expiry area for every month of the year. During each month,{' '}
-              <strong>only the assigned staff can perform/edit the task</strong> while all other
-              staff have <strong>View-Only</strong> access.
+              Assign <strong>1–4 staff members</strong> to each monthly{' '}
+              <strong>Inventory &amp; Expiry</strong> and <strong>Environmental &amp; Fire</strong>{' '}
+              task across all 12 months. During each month,{' '}
+              <strong>only the assigned staff can edit/perform that task</strong> (other staff can
+              view). Ward Operations tasks remain open to all active ward staff.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -524,40 +520,21 @@ export function AdminStaffAssignmentsView({
           {/* Planning Tools & Filter Strip */}
           <div className="no-print bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Group Filter + Search */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                  {(
-                    [
-                      { id: 'all', label: `All (${allPlanRows.length})` },
-                      { id: 'ops', label: 'Ward Ops' },
-                      { id: 'inv', label: 'Inventory & Expiry' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setGroupFilter(opt.id)}
-                      className={`px-2.5 py-1 rounded font-medium cursor-pointer ${
-                        groupFilter === opt.id
-                          ? 'bg-white text-violet-800 shadow-2xs font-semibold'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+              {/* Search + Monthly Task Counter */}
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={moduleSearch}
                     onChange={(e) => setModuleSearch(e.target.value)}
-                    placeholder="Filter task or inventory..."
-                    className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600 w-48"
+                    placeholder="Filter monthly tasks..."
+                    className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600 w-56"
                   />
                 </div>
+                <span className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200/80 rounded-md px-2.5 py-1">
+                  Inventory, Expiry &amp; Environmental/Fire ({allPlanRows.length} monthly tasks)
+                </span>
               </div>
 
               {/* Bulk Annual Planning Helpers */}
@@ -675,32 +652,14 @@ export function AdminStaffAssignmentsView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredPlanRows.map((row, rowIdx) => {
-                    const prevRow = filteredPlanRows[rowIdx - 1];
-                    const showGroupHeader = !prevRow || prevRow.group !== row.group;
-
-                    return (
-                      <Fragment key={row.moduleKey}>
-                        {showGroupHeader && (
-                          <tr className="bg-slate-100/80">
-                            <td
-                              colSpan={13}
-                              className={`px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
-                                row.group === 'ops' ? 'text-teal-800' : 'text-indigo-800'
-                              }`}
-                            >
-                              {row.group === 'ops'
-                                ? 'Ward Operations Tasks'
-                                : 'Inventory & Expiry Categories'}
-                            </td>
-                          </tr>
-                        )}
-                        <tr className="hover:bg-slate-50/50">
-                          <td className="sticky left-0 z-10 bg-white px-4 py-2.5 font-semibold text-slate-900 border-r border-slate-200">
-                            <div className="truncate max-w-[200px]" title={row.label}>
-                              {row.label}
-                            </div>
-                          </td>
+                  {filteredPlanRows.map((row) => (
+                    <Fragment key={row.moduleKey}>
+                      <tr className="hover:bg-slate-50/50">
+                        <td className="sticky left-0 z-10 bg-white px-4 py-2.5 font-semibold text-slate-900 border-r border-slate-200">
+                          <div className="truncate max-w-[200px]" title={row.label}>
+                            {row.label}
+                          </div>
+                        </td>
                           {SHORT_MONTH_NAMES.map((mLabel, idx) => {
                             const monthNum = idx + 1;
                             const ids = getCellStaffIds(monthNum, row.moduleKey);
@@ -768,9 +727,8 @@ export function AdminStaffAssignmentsView({
                             );
                           })}
                         </tr>
-                      </Fragment>
-                    );
-                  })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>

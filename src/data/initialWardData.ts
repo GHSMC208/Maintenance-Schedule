@@ -268,14 +268,8 @@ export function createInitialSectionMeta(today: string): Record<string, SectionP
 export const MAX_STAFF_PER_TASK = 4;
 
 const DEFAULT_ANNUAL_MODULE_KEYS: string[] = [
-  'schedule',
-  'crash-cart',
-  'pharmacy-forms',
-  'environmental',
-  'oxygen',
-  'maintenance',
-  'history',
   ...CORE_CATEGORIES.map((c) => `inv:${c.id}`),
+  'environmental',
 ];
 
 export function createInitialAnnualPlanForYear(

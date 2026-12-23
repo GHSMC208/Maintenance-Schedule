@@ -123,14 +123,6 @@ export function Sidebar({
       countTone: 'text-indigo-700',
     },
     {
-      id: 'environmental',
-      label: 'Environmental & Fire',
-      icon: Flame,
-      theme: MODULE_THEMES.orange,
-      count: envAlertCount > 0 ? envAlertCount : undefined,
-      countTone: 'text-orange-700',
-    },
-    {
       id: 'oxygen',
       label: 'Oxygen Cylinders',
       icon: Wind,
@@ -195,7 +187,6 @@ export function Sidebar({
               {visibleOpsItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.id;
-                const isAssignedThisMonth = !isAdmin && Boolean(editableModuleKeys?.has(item.id));
                 return (
                   <button
                     key={item.id}
@@ -215,25 +206,15 @@ export function Sidebar({
                       </span>
                       <span className="truncate">{item.label}</span>
                     </span>
-                    <span className="flex items-center gap-1.5 shrink-0 ml-2">
-                      {isAssignedThisMonth && (
-                        <span
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
-                          title="Assigned to you this month (Edit)"
-                        >
-                          Edit
-                        </span>
-                      )}
-                      {item.count !== undefined && (
-                        <span
-                          className={`font-mono tabular-nums text-xs font-semibold ${
-                            item.countTone || 'text-slate-600'
-                          }`}
-                        >
-                          {item.count}
-                        </span>
-                      )}
-                    </span>
+                    {item.count !== undefined && (
+                      <span
+                        className={`font-mono tabular-nums text-xs font-semibold shrink-0 ml-2 ${
+                          item.countTone || 'text-slate-600'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -304,6 +285,49 @@ export function Sidebar({
                   </button>
                 );
               })}
+
+              {/* Environmental & Fire (Monthly Task grouped with Inventory & Expiry) */}
+              {(() => {
+                const envActive = activeNav === 'environmental';
+                const envTheme = MODULE_THEMES.orange;
+                const envAssignedThisMonth =
+                  !isAdmin && Boolean(editableModuleKeys?.has('environmental'));
+                return (
+                  <button
+                    type="button"
+                    onClick={() => onSelectNav('environmental')}
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
+                      envActive ? envTheme.navActive : `text-slate-700 ${envTheme.navHover}`
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                          envActive ? envTheme.iconSolid : envTheme.iconSoft
+                        }`}
+                      >
+                        <Flame className="w-4 h-4" />
+                      </span>
+                      <span className="truncate">Environmental &amp; Fire</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                      {envAssignedThisMonth && (
+                        <span
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          title="Assigned to you this month (Edit)"
+                        >
+                          Edit
+                        </span>
+                      )}
+                      {envAlertCount > 0 && (
+                        <span className="font-mono tabular-nums text-xs font-semibold text-orange-700">
+                          {envAlertCount}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
         )}

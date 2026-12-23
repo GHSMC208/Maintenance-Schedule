@@ -185,12 +185,24 @@ export default function App() {
     return rawIds.filter((id) => activeStaffIdSet.has(id)).slice(0, MAX_STAFF_PER_TASK);
   };
 
-  // Monthly rule: Admin = 'full'; assigned staff (1-4 for this month) = 'edit'; all other staff = 'view'
+  // Monthly rule:
+  // - Ward Operations tasks (schedule, crash-cart, pharmacy-forms, oxygen, maintenance, history):
+  //   no staff assignment needed — any active staff can edit/log; Admin holds full Add/Delete.
+  // - Monthly Assigned tasks (Inventory & Expiry + Environmental & Fire):
+  //   only the 1–4 staff assigned for the current calendar month can edit; all other staff have View-Only access.
+  const isMonthlyAssignedNav = (nav: NavSectionId | null): boolean => {
+    if (!nav) return false;
+    return nav === 'environmental' || nav.startsWith('inv:');
+  };
+
   const getTaskPermission = (taskKey: string): PermissionLevel => {
     if (isAdmin) return 'full';
     if (!activeStaff) return 'view';
-    const assigned = getCurrentMonthAssignedIds(taskKey);
-    return assigned.includes(activeStaff.id) ? 'edit' : 'view';
+    if (taskKey === 'environmental') {
+      const assigned = getCurrentMonthAssignedIds('environmental');
+      return assigned.includes(activeStaff.id) ? 'edit' : 'view';
+    }
+    return 'edit';
   };
 
   const getInventoryPermission = (catId: string): PermissionLevel => {
@@ -209,14 +221,12 @@ export default function App() {
     return new Set<string>(allCategories.map((c) => c.id));
   }, [allCategories]);
 
-  // Set of module keys the active staff member can EDIT/DO during the current month
+  // Set of monthly-assigned keys (Inventory & Expiry + Environmental & Fire) the active staff can EDIT this month
   const editableModuleKeys = useMemo(() => {
     const set = new Set<string>();
     if (isAdmin || !activeStaff) return set;
-    for (const def of TASK_MODULE_DEFINITIONS) {
-      if (getCurrentMonthAssignedIds(def.id).includes(activeStaff.id)) {
-        set.add(def.id);
-      }
+    if (getCurrentMonthAssignedIds('environmental').includes(activeStaff.id)) {
+      set.add('environmental');
     }
     for (const cat of allCategories) {
       const key = `inv:${cat.id}`;
@@ -302,9 +312,9 @@ export default function App() {
     return 'Assigned Ward Tasks';
   }, [effectiveActiveNav, activeCategory]);
 
-  // Staff members (1-4) assigned to the active module for the current calendar month
+  // Staff members (1-4) assigned to the active monthly task (Inventory & Expiry + Environmental & Fire)
   const currentModuleAssignedStaff = useMemo(() => {
-    if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return [];
+    if (!isMonthlyAssignedNav(effectiveActiveNav) || !effectiveActiveNav) return [];
     const assignedIds = getCurrentMonthAssignedIds(effectiveActiveNav);
     return assignedIds
       .map((id) => accessControl.staffMembers.find((s) => s.id === id && s.status === 'active'))
@@ -469,7 +479,11 @@ export default function App() {
                   <span
                     className={`font-medium whitespace-nowrap hidden sm:inline ${activeTheme.accentText}`}
                   >
-                    {effectiveActiveNav === 'admin-staff' ? 'Administration' : 'Ward Operations'}
+                    {effectiveActiveNav === 'admin-staff'
+                      ? 'Administration'
+                      : isMonthlyAssignedNav(effectiveActiveNav)
+                        ? 'Inventory & Expiry'
+                        : 'Ward Operations'}
                   </span>
                   <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                     /
@@ -535,8 +549,8 @@ export default function App() {
 
           {/* Active View Content */}
           <main className="flex-1 p-6 max-w-[1380px] w-full mx-auto">
-            {/* Slim Assigned Staff Strip for Ward Operations & Inventory views */}
-            {effectiveActiveNav && effectiveActiveNav !== 'admin-staff' && (
+            {/* Slim Assigned Staff Strip for Monthly Tasks (Inventory & Expiry + Environmental & Fire) */}
+            {isMonthlyAssignedNav(effectiveActiveNav) && (
               <div className="no-print mb-4 px-3.5 py-2 rounded-lg bg-white/90 border border-slate-200/90 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
                 <div className="flex items-center gap-2 flex-wrap min-w-0">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 shrink-0">
@@ -969,9 +983,11 @@ export default function App() {
                       .filter((s) => s.status === 'active')
                       .map((member) => {
                         const isCurrent = activeStaff?.id === member.id;
-                        const tCount = TASK_MODULE_DEFINITIONS.filter((m) =>
-                          getCurrentMonthAssignedIds(m.id).includes(member.id)
-                        ).length;
+                        const envAssigned = getCurrentMonthAssignedIds('environmental').includes(
+                          member.id
+                        )
+                          ? 1
+                          : 0;
                         const iCount = allCategories.filter((c) =>
                           getCurrentMonthAssignedIds(`inv:${c.id}`).includes(member.id)
                         ).length;
@@ -991,7 +1007,8 @@ export default function App() {
                               <div className="text-[11px] text-slate-500 truncate">
                                 {member.roleTitle} ·{' '}
                                 <span className="font-mono tabular-nums text-emerald-700 font-medium">
-                                  {tCount + iCount} assigned in {SHORT_MONTH_NAMES[currentMonth - 1]}
+                                  {iCount + envAssigned} monthly tasks in{' '}
+                                  {SHORT_MONTH_NAMES[currentMonth - 1]}
                                 </span>
                               </div>
                             </div>
@@ -1065,14 +1082,14 @@ export default function App() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {[
-                      ...TASK_MODULE_DEFINITIONS.map((m) => ({
-                        key: m.id,
-                        label: m.label,
-                      })),
                       ...allCategories.map((c) => ({
                         key: `inv:${c.id}`,
                         label: c.shortLabel || c.label,
                       })),
+                      {
+                        key: 'environmental',
+                        label: 'Environmental & Fire',
+                      },
                     ].map((row) => (
                       <tr key={row.key} className="hover:bg-slate-50/50">
                         <td className="sticky left-0 z-10 bg-white px-3 py-2 font-semibold text-slate-900 border-r border-slate-200">
