@@ -46,6 +46,7 @@ interface SidebarProps {
   isAdmin?: boolean;
   allowedTaskIds?: Set<string>;
   allowedInventoryIds?: Set<string>;
+  editableModuleKeys?: Set<string>;
   staffCount?: number;
 }
 
@@ -86,6 +87,7 @@ export function Sidebar({
   isAdmin = true,
   allowedTaskIds,
   allowedInventoryIds,
+  editableModuleKeys,
   staffCount = 0,
 }: SidebarProps) {
   const opsItems: Array<{
@@ -193,6 +195,7 @@ export function Sidebar({
               {visibleOpsItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.id;
+                const isAssignedThisMonth = !isAdmin && Boolean(editableModuleKeys?.has(item.id));
                 return (
                   <button
                     key={item.id}
@@ -212,15 +215,25 @@ export function Sidebar({
                       </span>
                       <span className="truncate">{item.label}</span>
                     </span>
-                    {item.count !== undefined && (
-                      <span
-                        className={`font-mono tabular-nums text-xs font-semibold shrink-0 ml-2 ${
-                          item.countTone || 'text-slate-600'
-                        }`}
-                      >
-                        {item.count}
-                      </span>
-                    )}
+                    <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                      {isAssignedThisMonth && (
+                        <span
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          title="Assigned to you this month (Edit)"
+                        >
+                          Edit
+                        </span>
+                      )}
+                      {item.count !== undefined && (
+                        <span
+                          className={`font-mono tabular-nums text-xs font-semibold ${
+                            item.countTone || 'text-slate-600'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -253,6 +266,7 @@ export function Sidebar({
                 const alertCount = categoryAlertCounts[cat.id] || 0;
                 const active = activeNav === navKey;
                 const theme = MODULE_THEMES[getCategoryColorKey(cat.id)];
+                const isAssignedThisMonth = !isAdmin && Boolean(editableModuleKeys?.has(navKey));
                 return (
                   <button
                     key={cat.id}
@@ -272,11 +286,21 @@ export function Sidebar({
                       </span>
                       <span className="truncate">{cat.shortLabel}</span>
                     </span>
-                    {alertCount > 0 && (
-                      <span className="font-mono tabular-nums text-xs font-semibold text-rose-700 shrink-0 ml-2">
-                        {alertCount}
-                      </span>
-                    )}
+                    <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                      {isAssignedThisMonth && (
+                        <span
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          title="Assigned to you this month (Edit)"
+                        >
+                          Edit
+                        </span>
+                      )}
+                      {alertCount > 0 && (
+                        <span className="font-mono tabular-nums text-xs font-semibold text-rose-700">
+                          {alertCount}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               })}

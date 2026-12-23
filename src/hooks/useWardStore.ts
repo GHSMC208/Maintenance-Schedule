@@ -12,6 +12,7 @@ import {
   CORE_CATEGORIES,
   createDefaultSectionPeriodMeta,
   createInitialAccessControl,
+  createInitialAnnualPlanForYear,
   createInitialBloodTrolleyStaff,
   createInitialEquipmentStaff,
   createInitialPrepRoomStaff,
@@ -19,6 +20,7 @@ import {
   createInitialSectionMeta,
   createInitialStoreStaff,
   createInitialWardData,
+  MAX_STAFF_PER_TASK,
 } from '../data/initialWardData';
 import {
   createInitialIvMedsAuditMeta,
@@ -53,6 +55,7 @@ import {
 } from '../data/environmentalRoundSeed';
 import type { PermissionLevel } from '../types/auth';
 import type {
+  AnnualPlanByYear,
   CadChecklistForm,
   CategoryMeta,
   CrashCartChecklist,
@@ -218,12 +221,47 @@ function hydrateAccessControl(
         ? raw.activeProfileId
         : fallbackStaffId;
 
+  const validStaffIds = new Set(staffMembers.map((s) => s.id));
+  const currentYear = Number(getTodayIso().slice(0, 4)) || new Date().getFullYear();
+
+  const sanitizedAnnualPlan: AnnualPlanByYear = {};
+  if (raw.annualPlan && typeof raw.annualPlan === 'object') {
+    for (const [yearStr, yearObj] of Object.entries(raw.annualPlan)) {
+      const yr = Number(yearStr);
+      if (!Number.isInteger(yr) || yr < 2020 || yr > 2100 || !yearObj || typeof yearObj !== 'object') {
+        continue;
+      }
+      const cleanYear: Record<number, Record<string, string[]>> = {};
+      for (let m = 1; m <= 12; m += 1) {
+        const rawMonth = (yearObj as Record<number, Record<string, string[]>>)[m];
+        const cleanMonth: Record<string, string[]> = {};
+        if (rawMonth && typeof rawMonth === 'object') {
+          for (const [modKey, ids] of Object.entries(rawMonth)) {
+            if (Array.isArray(ids)) {
+              const uniqueValid = Array.from(
+                new Set(ids.filter((id) => typeof id === 'string' && validStaffIds.has(id)))
+              ).slice(0, MAX_STAFF_PER_TASK);
+              cleanMonth[modKey] = uniqueValid;
+            }
+          }
+        }
+        cleanYear[m] = cleanMonth;
+      }
+      sanitizedAnnualPlan[yr] = cleanYear;
+    }
+  }
+
+  if (!sanitizedAnnualPlan[currentYear]) {
+    sanitizedAnnualPlan[currentYear] = createInitialAnnualPlanForYear(staffMembers);
+  }
+
   return {
     adminUsername: raw.adminUsername?.trim() || defaults.adminUsername,
     adminPassword: raw.adminPassword?.trim() || defaults.adminPassword,
     adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
     activeProfileId: resolvedProfileId,
     staffMembers,
+    annualPlan: sanitizedAnnualPlan,
   };
 }
 
@@ -2200,6 +2238,21 @@ export function useWardStore() {
       const current = hydrateAccessControl(prev.accessControl);
       const remainingStaff = current.staffMembers.filter((s) => s.id !== staffId);
       const fallbackStaffId = remainingStaff.find((s) => s.status === 'active')?.id || '';
+      const cleanedAnnualPlan: AnnualPlanByYear = {};
+      if (current.annualPlan) {
+        for (const [yrStr, yrObj] of Object.entries(current.annualPlan)) {
+          const yr = Number(yrStr);
+          cleanedAnnualPlan[yr] = {};
+          for (let m = 1; m <= 12; m += 1) {
+            const monthMap = yrObj[m] || {};
+            const nextMonthMap: Record<string, string[]> = {};
+            for (const [modKey, ids] of Object.entries(monthMap)) {
+              nextMonthMap[modKey] = (ids || []).filter((id) => id !== staffId);
+            }
+            cleanedAnnualPlan[yr][m] = nextMonthMap;
+          }
+        }
+      }
       return {
         ...prev,
         accessControl: {
@@ -2207,6 +2260,7 @@ export function useWardStore() {
           activeProfileId:
             current.activeProfileId === staffId ? fallbackStaffId : current.activeProfileId,
           staffMembers: remainingStaff,
+          annualPlan: cleanedAnnualPlan,
         },
       };
     });
@@ -2264,6 +2318,140 @@ export function useWardStore() {
           adminDisplayName: patch.adminDisplayName?.trim() || current.adminDisplayName,
           adminUsername: patch.adminUsername?.trim() || current.adminUsername,
           adminPassword: patch.adminPassword?.trim() || current.adminPassword,
+        },
+      };
+    });
+  };
+
+  // --- Full-Year Monthly Staff Assignment Plan (1–4 Staff per Task per Month) ---
+  const setAnnualTaskStaff = (
+    year: number,
+    month: number,
+    moduleKey: string,
+    staffIds: string[]
+  ) => {
+    if (month < 1 || month > 12) return;
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const activeIdSet = new Set(
+        current.staffMembers.filter((s) => s.status === 'active').map((s) => s.id)
+      );
+      const cappedIds = Array.from(new Set(staffIds.filter((id) => activeIdSet.has(id)))).slice(
+        0,
+        MAX_STAFF_PER_TASK
+      );
+      const existingPlan = current.annualPlan || {};
+      const existingYear =
+        existingPlan[year] || createInitialAnnualPlanForYear(current.staffMembers);
+      const existingMonth = existingYear[month] || {};
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          annualPlan: {
+            ...existingPlan,
+            [year]: {
+              ...existingYear,
+              [month]: {
+                ...existingMonth,
+                [moduleKey]: cappedIds,
+              },
+            },
+          },
+        },
+      };
+    });
+  };
+
+  const copyAnnualTaskAcrossYear = (
+    year: number,
+    sourceMonth: number,
+    moduleKey: string,
+    overrideStaffIds?: string[]
+  ) => {
+    if (sourceMonth < 1 || sourceMonth > 12) return;
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const activeIdSet = new Set(
+        current.staffMembers.filter((s) => s.status === 'active').map((s) => s.id)
+      );
+      const existingPlan = current.annualPlan || {};
+      const existingYear =
+        existingPlan[year] || createInitialAnnualPlanForYear(current.staffMembers);
+      const rawIds = overrideStaffIds ?? existingYear[sourceMonth]?.[moduleKey] ?? [];
+      const cappedIds = Array.from(new Set(rawIds.filter((id) => activeIdSet.has(id)))).slice(
+        0,
+        MAX_STAFF_PER_TASK
+      );
+      const nextYear: Record<number, Record<string, string[]>> = { ...existingYear };
+      for (let m = 1; m <= 12; m += 1) {
+        nextYear[m] = {
+          ...(nextYear[m] || {}),
+          [moduleKey]: [...cappedIds],
+        };
+      }
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          annualPlan: {
+            ...existingPlan,
+            [year]: nextYear,
+          },
+        },
+      };
+    });
+  };
+
+  const copyAnnualMonthToAllMonths = (year: number, sourceMonth: number) => {
+    if (sourceMonth < 1 || sourceMonth > 12) return;
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const existingPlan = current.annualPlan || {};
+      const existingYear =
+        existingPlan[year] || createInitialAnnualPlanForYear(current.staffMembers);
+      const sourceMap = existingYear[sourceMonth] || {};
+      const nextYear: Record<number, Record<string, string[]>> = {};
+      for (let m = 1; m <= 12; m += 1) {
+        const cloned: Record<string, string[]> = {};
+        for (const [k, ids] of Object.entries(sourceMap)) {
+          cloned[k] = [...ids];
+        }
+        nextYear[m] = cloned;
+      }
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          annualPlan: {
+            ...existingPlan,
+            [year]: nextYear,
+          },
+        },
+      };
+    });
+  };
+
+  const autoRotateAnnualPlan = (
+    year: number,
+    moduleKeys: string[],
+    staffPerTask = 1
+  ) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const generatedYear = createInitialAnnualPlanForYear(
+        current.staffMembers,
+        moduleKeys,
+        staffPerTask
+      );
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          annualPlan: {
+            ...(current.annualPlan || {}),
+            [year]: generatedYear,
+          },
         },
       };
     });
@@ -2593,6 +2781,10 @@ export function useWardStore() {
     deleteStaffMember,
     setStaffModulePermission,
     updateAdminCredentials,
+    setAnnualTaskStaff,
+    copyAnnualTaskAcrossYear,
+    copyAnnualMonthToAllMonths,
+    autoRotateAnnualPlan,
     saveMonthlySnapshot,
     runSixMonthRetentionCleanup,
     deleteMonthlySnapshot,

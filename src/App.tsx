@@ -1,5 +1,7 @@
 import {
+  Calendar,
   ChevronDown,
+  Eye,
   FileSpreadsheet,
   KeyRound,
   Lock,
@@ -12,7 +14,11 @@ import {
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { AdminStaffAssignmentsView } from './components/AdminStaffAssignmentsView';
+import {
+  AdminStaffAssignmentsView,
+  FULL_MONTH_NAMES,
+  SHORT_MONTH_NAMES,
+} from './components/AdminStaffAssignmentsView';
 import { CrashCartView } from './components/CrashCartView';
 import { DataReportModal } from './components/DataReportModal';
 import { EnvironmentalRoundView } from './components/EnvironmentalRoundView';
@@ -24,7 +30,11 @@ import { OxygenCylinderView } from './components/OxygenCylinderView';
 import { PharmacyFormsView } from './components/PharmacyFormsView';
 import { RecordHistoryView } from './components/RecordHistoryView';
 import { type NavSectionId, Sidebar } from './components/Sidebar';
-import { CORE_CATEGORIES, createInitialAccessControl } from './data/initialWardData';
+import {
+  CORE_CATEGORIES,
+  createInitialAccessControl,
+  MAX_STAFF_PER_TASK,
+} from './data/initialWardData';
 import { createInitialIvMedsAuditMeta } from './data/ivMedsSeed';
 import { useWardStore } from './hooks/useWardStore';
 import { type PermissionLevel, TASK_MODULE_DEFINITIONS } from './types/auth';
@@ -106,8 +116,11 @@ export default function App() {
     addStaffMember,
     updateStaffMember,
     deleteStaffMember,
-    setStaffModulePermission,
     updateAdminCredentials,
+    setAnnualTaskStaff,
+    copyAnnualTaskAcrossYear,
+    copyAnnualMonthToAllMonths,
+    autoRotateAnnualPlan,
     saveMonthlySnapshot,
     runSixMonthRetentionCleanup,
     deleteMonthlySnapshot,
@@ -117,12 +130,16 @@ export default function App() {
   } = useWardStore();
 
   const today = getTodayIso();
+  const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+  const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
+  const currentMonthLabel = `${SHORT_MONTH_NAMES[currentMonth - 1]} ${currentYear}`;
   const [activeNav, setActiveNav] = useState<NavSectionId>('schedule');
   const [equipmentTabOnOpen, setEquipmentTabOnOpen] = useState<'inventory' | 'maintenance'>(
     'inventory'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [annualPlanViewerOpen, setAnnualPlanViewerOpen] = useState(false);
 
   const [showNewCategoryModal, setShowNewCategoryModal] = useState(false);
   const [newCatLabel, setNewCatLabel] = useState('');
@@ -157,55 +174,65 @@ export default function App() {
 
   const effectiveInspector = activeStaff ? activeStaff.name : data.defaultInspector;
 
+  const activeStaffIdSet = useMemo(
+    () => new Set(accessControl.staffMembers.filter((s) => s.status === 'active').map((s) => s.id)),
+    [accessControl.staffMembers]
+  );
+
+  // Returns the 1–4 active staff IDs assigned to a module for the current calendar month
+  const getCurrentMonthAssignedIds = (moduleKey: string): string[] => {
+    const rawIds = accessControl.annualPlan?.[currentYear]?.[currentMonth]?.[moduleKey] || [];
+    return rawIds.filter((id) => activeStaffIdSet.has(id)).slice(0, MAX_STAFF_PER_TASK);
+  };
+
+  // Monthly rule: Admin = 'full'; assigned staff (1-4 for this month) = 'edit'; all other staff = 'view'
   const getTaskPermission = (taskKey: string): PermissionLevel => {
     if (isAdmin) return 'full';
-    return capStaffPermission(activeStaff?.taskPermissions[taskKey]);
+    if (!activeStaff) return 'view';
+    const assigned = getCurrentMonthAssignedIds(taskKey);
+    return assigned.includes(activeStaff.id) ? 'edit' : 'view';
   };
 
   const getInventoryPermission = (catId: string): PermissionLevel => {
     if (isAdmin) return 'full';
-    return capStaffPermission(activeStaff?.inventoryPermissions[catId]);
+    if (!activeStaff) return 'view';
+    const assigned = getCurrentMonthAssignedIds(`inv:${catId}`);
+    return assigned.includes(activeStaff.id) ? 'edit' : 'view';
   };
 
+  // All Ward Operations and Inventory & Expiry sections are viewable by every staff member
   const allowedTaskIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const def of TASK_MODULE_DEFINITIONS) {
-      const perm = isAdmin ? 'full' : capStaffPermission(activeStaff?.taskPermissions[def.id]);
-      if (perm !== 'none') set.add(def.id);
-    }
-    return set;
-  }, [isAdmin, activeStaff]);
+    return new Set<string>(TASK_MODULE_DEFINITIONS.map((d) => d.id));
+  }, []);
 
   const allowedInventoryIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const cat of allCategories) {
-      const perm = isAdmin
-        ? 'full'
-        : capStaffPermission(activeStaff?.inventoryPermissions[cat.id]);
-      if (perm !== 'none') set.add(cat.id);
-    }
-    return set;
-  }, [isAdmin, activeStaff, allCategories]);
+    return new Set<string>(allCategories.map((c) => c.id));
+  }, [allCategories]);
 
-  // Ensure activeNav is always permitted for the active user
-  const effectiveActiveNav = useMemo<NavSectionId | null>(() => {
-    if (isAdmin) return activeNav;
-    if (activeNav !== 'admin-staff') {
-      if (activeNav.startsWith('inv:')) {
-        if (allowedInventoryIds.has(activeNav.slice(4))) return activeNav;
-      } else if (allowedTaskIds.has(activeNav)) {
-        return activeNav;
+  // Set of module keys the active staff member can EDIT/DO during the current month
+  const editableModuleKeys = useMemo(() => {
+    const set = new Set<string>();
+    if (isAdmin || !activeStaff) return set;
+    for (const def of TASK_MODULE_DEFINITIONS) {
+      if (getCurrentMonthAssignedIds(def.id).includes(activeStaff.id)) {
+        set.add(def.id);
       }
     }
-    // Fallback to first accessible module
-    for (const def of TASK_MODULE_DEFINITIONS) {
-      if (allowedTaskIds.has(def.id)) return def.id;
-    }
     for (const cat of allCategories) {
-      if (allowedInventoryIds.has(cat.id)) return `inv:${cat.id}`;
+      const key = `inv:${cat.id}`;
+      if (getCurrentMonthAssignedIds(key).includes(activeStaff.id)) {
+        set.add(key);
+      }
     }
-    return null;
-  }, [isAdmin, activeNav, allowedTaskIds, allowedInventoryIds, allCategories]);
+    return set;
+  }, [isAdmin, activeStaff, accessControl.annualPlan, currentYear, currentMonth, allCategories, activeStaffIdSet]);
+
+  // Ensure activeNav is always permitted for the active user (admin-staff is Admin-only)
+  const effectiveActiveNav = useMemo<NavSectionId | null>(() => {
+    if (isAdmin) return activeNav;
+    if (activeNav === 'admin-staff') return 'schedule';
+    return activeNav;
+  }, [isAdmin, activeNav]);
 
   // Live operational counters for sidebar and overview strip
   const metrics = useMemo(() => {
@@ -275,30 +302,23 @@ export default function App() {
     return 'Assigned Ward Tasks';
   }, [effectiveActiveNav, activeCategory]);
 
-  // Staff members currently assigned to the active module (for the slim Assigned Staff strip)
+  // Staff members (1-4) assigned to the active module for the current calendar month
   const currentModuleAssignedStaff = useMemo(() => {
     if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return [];
-    const isInv = effectiveActiveNav.startsWith('inv:');
-    const key = isInv ? effectiveActiveNav.slice(4) : effectiveActiveNav;
-    return accessControl.staffMembers
-      .filter((s) => s.status === 'active')
-      .map((s) => ({
-        member: s,
-        level: capStaffPermission(
-          isInv ? s.inventoryPermissions[key] : s.taskPermissions[key]
-        ),
-      }))
-      .filter((entry) => entry.level !== 'none');
-  }, [effectiveActiveNav, accessControl.staffMembers]);
+    const assignedIds = getCurrentMonthAssignedIds(effectiveActiveNav);
+    return assignedIds
+      .map((id) => accessControl.staffMembers.find((s) => s.id === id && s.status === 'active'))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+  }, [effectiveActiveNav, accessControl.staffMembers, accessControl.annualPlan, currentYear, currentMonth, activeStaffIdSet]);
 
   const currentModuleStaffPermission: PermissionLevel = useMemo(() => {
     if (isAdmin) return 'full';
-    if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return 'none';
+    if (!effectiveActiveNav || effectiveActiveNav === 'admin-staff') return 'view';
     if (effectiveActiveNav.startsWith('inv:')) {
       return getInventoryPermission(effectiveActiveNav.slice(4));
     }
     return getTaskPermission(effectiveActiveNav);
-  }, [isAdmin, effectiveActiveNav, activeStaff]);
+  }, [isAdmin, effectiveActiveNav, activeStaff, accessControl.annualPlan, currentYear, currentMonth, activeStaffIdSet]);
 
   const handleSelectNav = (nav: NavSectionId) => {
     setEquipmentTabOnOpen('inventory');
@@ -381,6 +401,7 @@ export default function App() {
             isAdmin={isAdmin}
             allowedTaskIds={allowedTaskIds}
             allowedInventoryIds={allowedInventoryIds}
+            editableModuleKeys={editableModuleKeys}
             staffCount={activeStaffCount}
           />
         </div>
@@ -412,6 +433,7 @@ export default function App() {
                 isAdmin={isAdmin}
                 allowedTaskIds={allowedTaskIds}
                 allowedInventoryIds={allowedInventoryIds}
+                editableModuleKeys={editableModuleKeys}
                 staffCount={activeStaffCount}
               />
               <button
@@ -519,73 +541,79 @@ export default function App() {
                 <div className="flex items-center gap-2 flex-wrap min-w-0">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 shrink-0">
                     <Users className="w-3.5 h-3.5 text-violet-600" />
-                    Assigned Staff:
+                    Assigned ({currentMonthLabel}):
                   </span>
                   {currentModuleAssignedStaff.length > 0 ? (
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {currentModuleAssignedStaff.map(({ member, level }) => (
-                        <span
-                          key={member.id}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium ${
-                            level === 'edit'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-sky-50 text-sky-800 border-sky-200'
-                          }`}
-                        >
-                          <span>{member.name}</span>
-                          <span className="opacity-75">
-                            ({level === 'edit' ? 'Edit' : 'View'})
+                      {currentModuleAssignedStaff.map((member) => {
+                        const isMe = activeStaff?.id === member.id;
+                        return (
+                          <span
+                            key={member.id}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium ${
+                              isMe
+                                ? 'bg-emerald-600 text-white border-emerald-600 font-semibold'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            }`}
+                          >
+                            <span>{member.name}</span>
+                            {isMe && <span className="text-[10px] opacity-90">(You)</span>}
                           </span>
-                        </span>
-                      ))}
+                        );
+                      })}
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                        {currentModuleAssignedStaff.length}/{MAX_STAFF_PER_TASK}
+                      </span>
                     </div>
                   ) : (
-                    <span className="text-slate-500">Admin only (no staff assigned yet)</span>
+                    <span className="text-slate-500">
+                      No staff assigned for {currentMonthLabel} (Admin only)
+                    </span>
                   )}
                 </div>
 
-                {isAdmin ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav('admin-staff')}
-                    className="inline-flex items-center gap-1 text-violet-700 hover:text-violet-900 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Assign Staff
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 whitespace-nowrap shrink-0">
-                    <Lock className="w-3.5 h-3.5 text-amber-600" />
-                    {currentModuleStaffPermission === 'edit'
-                      ? 'Assigned (Edit / Log) · Add & Delete restricted to Admin'
-                      : 'View Only · Editing restricted'}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Empty State if Staff Member has zero assignments */}
-            {!effectiveActiveNav && !isAdmin && (
-              <div className="bg-white border border-slate-200 rounded-xl p-10 text-center max-w-lg mx-auto mt-10 shadow-xs">
-                <Lock className="w-9 h-9 text-violet-500 mx-auto mb-3" />
-                <h2 className="text-base font-semibold text-slate-900">
-                  {activeStaff
-                    ? `No Tasks Assigned to ${activeStaff.name}`
-                    : 'No Active Staff Profile Selected'}
-                </h2>
-                <p className="text-xs text-slate-600 mt-1.5">
-                  {activeStaff
-                    ? 'Ask the Ward Admin to assign Ward Operations or Inventory & Expiry sections to your profile, or sign in as Admin to manage assignments.'
-                    : 'Admin is signed out by default. Sign in as Admin to add staff or assign Ward Operations and Inventory tasks.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={openProfileSwitcher}
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  Switch User / Unlock Admin
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('admin-staff')}
+                      className="inline-flex items-center gap-1 text-violet-700 hover:text-violet-900 font-semibold whitespace-nowrap cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      Edit Full Year Plan
+                    </button>
+                  ) : (
+                    <>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+                          currentModuleStaffPermission === 'edit'
+                            ? 'text-emerald-800'
+                            : 'text-sky-800'
+                        }`}
+                      >
+                        {currentModuleStaffPermission === 'edit' ? (
+                          <>
+                            <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            Assigned to you this month · Can Do / Edit
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5 text-sky-600" />
+                            View Only this month · Assigned staff only can edit
+                          </>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAnnualPlanViewerOpen(true)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+                      >
+                        <Calendar className="w-3 h-3" />
+                        {currentYear} Plan
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             )}
 
@@ -596,7 +624,10 @@ export default function App() {
                 onAddStaff={addStaffMember}
                 onUpdateStaff={updateStaffMember}
                 onDeleteStaff={deleteStaffMember}
-                onSetPermission={setStaffModulePermission}
+                onSetAnnualTaskStaff={setAnnualTaskStaff}
+                onCopyAnnualTaskAcrossYear={copyAnnualTaskAcrossYear}
+                onCopyAnnualMonthToAllMonths={copyAnnualMonthToAllMonths}
+                onAutoRotateAnnualPlan={autoRotateAnnualPlan}
                 onUpdateAdminCredentials={updateAdminCredentials}
                 onSwitchProfile={handleSwitchToStaff}
                 onSignOutAdmin={handleSignOutAdmin}
@@ -938,11 +969,11 @@ export default function App() {
                       .filter((s) => s.status === 'active')
                       .map((member) => {
                         const isCurrent = activeStaff?.id === member.id;
-                        const tCount = TASK_MODULE_DEFINITIONS.filter(
-                          (m) => capStaffPermission(member.taskPermissions[m.id]) !== 'none'
+                        const tCount = TASK_MODULE_DEFINITIONS.filter((m) =>
+                          getCurrentMonthAssignedIds(m.id).includes(member.id)
                         ).length;
-                        const iCount = allCategories.filter(
-                          (c) => capStaffPermission(member.inventoryPermissions[c.id]) !== 'none'
+                        const iCount = allCategories.filter((c) =>
+                          getCurrentMonthAssignedIds(`inv:${c.id}`).includes(member.id)
                         ).length;
                         return (
                           <button
@@ -959,8 +990,8 @@ export default function App() {
                               <div className="text-xs font-semibold truncate">{member.name}</div>
                               <div className="text-[11px] text-slate-500 truncate">
                                 {member.roleTitle} ·{' '}
-                                <span className="font-mono tabular-nums">
-                                  {tCount} Ops · {iCount} Inv
+                                <span className="font-mono tabular-nums text-emerald-700 font-medium">
+                                  {tCount + iCount} assigned in {SHORT_MONTH_NAMES[currentMonth - 1]}
                                 </span>
                               </div>
                             </div>
@@ -983,6 +1014,104 @@ export default function App() {
                     )}
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Read-Only Full Year Plan Viewer Modal (for Staff) */}
+        {annualPlanViewerOpen && (
+          <div className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+            <div className="bg-white border border-violet-200 rounded-xl w-full max-w-6xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+              <div className="px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold">
+                    Ward 208 — {currentYear} Full Year Staff Plan
+                  </h3>
+                  <p className="text-xs text-violet-100 mt-0.5">
+                    Green cells indicate your assigned months ({activeStaff?.name || 'Staff'}).
+                    During each month, only assigned staff (1–4) can edit; all other staff can view.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAnnualPlanViewerOpen(false)}
+                  className="p-1.5 rounded-md text-white/90 hover:bg-white/15 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-auto p-4">
+                <table className="w-full text-left border-collapse text-xs min-w-[960px]">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200">
+                      <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-700 border-r border-slate-200 min-w-[190px]">
+                        Task / Inventory
+                      </th>
+                      {SHORT_MONTH_NAMES.map((mLabel, i) => {
+                        const isCur = i + 1 === currentMonth;
+                        return (
+                          <th
+                            key={mLabel}
+                            className={`px-2 py-2 text-center text-[11px] font-semibold uppercase border-r border-slate-200/70 last:border-r-0 ${
+                              isCur ? 'bg-violet-600 text-white' : 'text-slate-600'
+                            }`}
+                          >
+                            {mLabel}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[
+                      ...TASK_MODULE_DEFINITIONS.map((m) => ({
+                        key: m.id,
+                        label: m.label,
+                      })),
+                      ...allCategories.map((c) => ({
+                        key: `inv:${c.id}`,
+                        label: c.shortLabel || c.label,
+                      })),
+                    ].map((row) => (
+                      <tr key={row.key} className="hover:bg-slate-50/50">
+                        <td className="sticky left-0 z-10 bg-white px-3 py-2 font-semibold text-slate-900 border-r border-slate-200">
+                          {row.label}
+                        </td>
+                        {SHORT_MONTH_NAMES.map((mLabel, i) => {
+                          const monthNum = i + 1;
+                          const ids = (
+                            accessControl.annualPlan?.[currentYear]?.[monthNum]?.[row.key] || []
+                          ).filter((id) => activeStaffIdSet.has(id));
+                          const isMine = activeStaff ? ids.includes(activeStaff.id) : false;
+                          const names = ids
+                            .map((id) =>
+                              accessControl.staffMembers
+                                .find((s) => s.id === id)
+                                ?.name.replace(/^RN\s+/i, '')
+                                .split(' ')[0]
+                            )
+                            .filter(Boolean) as string[];
+                          return (
+                            <td
+                              key={`${row.key}-${mLabel}`}
+                              title={FULL_MONTH_NAMES[i]}
+                              className={`px-1.5 py-1.5 text-[10px] border-r border-slate-100 last:border-r-0 align-top ${
+                                isMine
+                                  ? 'bg-emerald-100/80 text-emerald-950 font-semibold'
+                                  : monthNum === currentMonth
+                                    ? 'bg-violet-50/40 text-slate-600'
+                                    : 'text-slate-600'
+                              }`}
+                            >
+                              {names.length > 0 ? names.join(', ') : '—'}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>

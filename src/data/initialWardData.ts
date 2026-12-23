@@ -1,8 +1,11 @@
 import type {
+  AnnualPlanByYear,
   CategoryMeta,
   SectionPeriodMeta,
   WardAccessControlState,
+  WardStaffMember,
   WardStoreData,
+  YearlyStaffPlan,
 } from '../types/ward';
 import { addDaysIso, getTodayIso } from '../utils/dateUtils';
 import { createInitialSixMonthHistory } from '../utils/historyRetention';
@@ -262,89 +265,142 @@ export function createInitialSectionMeta(today: string): Record<string, SectionP
   };
 }
 
+export const MAX_STAFF_PER_TASK = 4;
+
+const DEFAULT_ANNUAL_MODULE_KEYS: string[] = [
+  'schedule',
+  'crash-cart',
+  'pharmacy-forms',
+  'environmental',
+  'oxygen',
+  'maintenance',
+  'history',
+  ...CORE_CATEGORIES.map((c) => `inv:${c.id}`),
+];
+
+export function createInitialAnnualPlanForYear(
+  staffMembers: WardStaffMember[],
+  moduleKeys: string[] = DEFAULT_ANNUAL_MODULE_KEYS,
+  staffPerTask = 1
+): YearlyStaffPlan {
+  const activeIds = staffMembers.filter((s) => s.status === 'active').map((s) => s.id);
+  const count = Math.max(1, Math.min(MAX_STAFF_PER_TASK, staffPerTask, activeIds.length || 1));
+  const yearPlan: YearlyStaffPlan = {};
+
+  for (let month = 1; month <= 12; month += 1) {
+    const monthMap: Record<string, string[]> = {};
+    moduleKeys.forEach((modKey, idx) => {
+      if (activeIds.length === 0) {
+        monthMap[modKey] = [];
+        return;
+      }
+      const picked: string[] = [];
+      for (let slot = 0; slot < count; slot += 1) {
+        const staffId = activeIds[(idx + month - 1 + slot) % activeIds.length];
+        if (!picked.includes(staffId)) {
+          picked.push(staffId);
+        }
+      }
+      monthMap[modKey] = picked.slice(0, MAX_STAFF_PER_TASK);
+    });
+    yearPlan[month] = monthMap;
+  }
+
+  return yearPlan;
+}
+
 export function createInitialAccessControl(): WardAccessControlState {
+  const staffMembers: WardStaffMember[] = [
+    {
+      id: 'staff-sara',
+      name: 'RN Sara Al-Mansoor',
+      email: 'sara.almansoor@hospitals.gov.bh',
+      roleTitle: 'Charge Nurse',
+      status: 'active',
+      taskPermissions: {
+        schedule: 'edit',
+        'crash-cart': 'edit',
+        'pharmacy-forms': 'edit',
+        environmental: 'view',
+        oxygen: 'view',
+        maintenance: 'edit',
+        history: 'edit',
+      },
+      inventoryPermissions: {
+        equipment: 'view',
+        store: 'view',
+        'prep-room': 'view',
+        'blood-trolley': 'view',
+        'procedure-trolley': 'view',
+        'iv-meds': 'edit',
+        'transfer-bag': 'edit',
+      },
+    },
+    {
+      id: 'staff-khalid',
+      name: 'RN Khalid Hassan',
+      email: 'khalid.hassan@hospitals.gov.bh',
+      roleTitle: 'Senior Staff Nurse',
+      status: 'active',
+      taskPermissions: {
+        schedule: 'edit',
+        'crash-cart': 'none',
+        'pharmacy-forms': 'none',
+        environmental: 'edit',
+        oxygen: 'edit',
+        maintenance: 'edit',
+        history: 'view',
+      },
+      inventoryPermissions: {
+        equipment: 'edit',
+        store: 'edit',
+        'prep-room': 'none',
+        'blood-trolley': 'none',
+        'procedure-trolley': 'none',
+        'iv-meds': 'none',
+        'transfer-bag': 'view',
+      },
+    },
+    {
+      id: 'staff-fatima',
+      name: 'RN Fatima Al-Doseri',
+      email: 'fatima.aldoseri@hospitals.gov.bh',
+      roleTitle: 'Staff Nurse',
+      status: 'active',
+      taskPermissions: {
+        schedule: 'view',
+        'crash-cart': 'edit',
+        'pharmacy-forms': 'edit',
+        environmental: 'none',
+        oxygen: 'none',
+        maintenance: 'none',
+        history: 'view',
+      },
+      inventoryPermissions: {
+        equipment: 'none',
+        store: 'edit',
+        'prep-room': 'edit',
+        'blood-trolley': 'edit',
+        'procedure-trolley': 'edit',
+        'iv-meds': 'view',
+        'transfer-bag': 'none',
+      },
+    },
+  ];
+
+  const currentYear = Number(getTodayIso().slice(0, 4)) || new Date().getFullYear();
+  const annualPlan: AnnualPlanByYear = {
+    [currentYear]: createInitialAnnualPlanForYear(staffMembers, DEFAULT_ANNUAL_MODULE_KEYS, 1),
+    [currentYear + 1]: createInitialAnnualPlanForYear(staffMembers, DEFAULT_ANNUAL_MODULE_KEYS, 1),
+  };
+
   return {
     adminUsername: 'admin',
     adminPassword: 'admin123',
     adminDisplayName: 'Ward Admin',
     activeProfileId: 'staff-sara',
-    staffMembers: [
-      {
-        id: 'staff-sara',
-        name: 'RN Sara Al-Mansoor',
-        email: 'sara.almansoor@hospitals.gov.bh',
-        roleTitle: 'Charge Nurse',
-        status: 'active',
-        taskPermissions: {
-          schedule: 'edit',
-          'crash-cart': 'edit',
-          'pharmacy-forms': 'edit',
-          environmental: 'view',
-          oxygen: 'view',
-          maintenance: 'edit',
-          history: 'edit',
-        },
-        inventoryPermissions: {
-          equipment: 'view',
-          store: 'view',
-          'prep-room': 'view',
-          'blood-trolley': 'view',
-          'procedure-trolley': 'view',
-          'iv-meds': 'edit',
-          'transfer-bag': 'edit',
-        },
-      },
-      {
-        id: 'staff-khalid',
-        name: 'RN Khalid Hassan',
-        email: 'khalid.hassan@hospitals.gov.bh',
-        roleTitle: 'Senior Staff Nurse',
-        status: 'active',
-        taskPermissions: {
-          schedule: 'edit',
-          'crash-cart': 'none',
-          'pharmacy-forms': 'none',
-          environmental: 'edit',
-          oxygen: 'edit',
-          maintenance: 'edit',
-          history: 'view',
-        },
-        inventoryPermissions: {
-          equipment: 'edit',
-          store: 'edit',
-          'prep-room': 'none',
-          'blood-trolley': 'none',
-          'procedure-trolley': 'none',
-          'iv-meds': 'none',
-          'transfer-bag': 'view',
-        },
-      },
-      {
-        id: 'staff-fatima',
-        name: 'RN Fatima Al-Doseri',
-        email: 'fatima.aldoseri@hospitals.gov.bh',
-        roleTitle: 'Staff Nurse',
-        status: 'active',
-        taskPermissions: {
-          schedule: 'view',
-          'crash-cart': 'edit',
-          'pharmacy-forms': 'edit',
-          environmental: 'none',
-          oxygen: 'none',
-          maintenance: 'none',
-          history: 'view',
-        },
-        inventoryPermissions: {
-          equipment: 'none',
-          store: 'edit',
-          'prep-room': 'edit',
-          'blood-trolley': 'edit',
-          'procedure-trolley': 'edit',
-          'iv-meds': 'view',
-          'transfer-bag': 'none',
-        },
-      },
-    ],
+    staffMembers,
+    annualPlan,
   };
 }
 

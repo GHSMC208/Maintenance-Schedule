@@ -1,15 +1,18 @@
 import {
+  AlertTriangle,
+  Calendar,
   Check,
   CheckCircle2,
-  ClipboardCheck,
+  Copy,
   Eye,
   EyeOff,
   KeyRound,
-  Layers,
   Lock,
   LogOut,
   Pencil,
   Plus,
+  Printer,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -18,9 +21,41 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { type PermissionLevel, TASK_MODULE_DEFINITIONS } from '../types/auth';
+import { Fragment, useMemo, useState } from 'react';
+import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
+import { TASK_MODULE_DEFINITIONS } from '../types/auth';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
+import { getTodayIso } from '../utils/dateUtils';
+
+export const SHORT_MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+export const FULL_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 interface AdminStaffAssignmentsViewProps {
   accessControl: WardAccessControlState;
@@ -28,12 +63,20 @@ interface AdminStaffAssignmentsViewProps {
   onAddStaff: (member: Omit<WardStaffMember, 'id'>) => string;
   onUpdateStaff: (staffId: string, patch: Partial<Omit<WardStaffMember, 'id'>>) => void;
   onDeleteStaff: (staffId: string) => void;
-  onSetPermission: (
-    staffId: string,
-    group: 'task' | 'inventory',
+  onSetAnnualTaskStaff: (
+    year: number,
+    month: number,
     moduleKey: string,
-    level: PermissionLevel
+    staffIds: string[]
   ) => void;
+  onCopyAnnualTaskAcrossYear: (
+    year: number,
+    sourceMonth: number,
+    moduleKey: string,
+    overrideStaffIds?: string[]
+  ) => void;
+  onCopyAnnualMonthToAllMonths: (year: number, sourceMonth: number) => void;
+  onAutoRotateAnnualPlan: (year: number, moduleKeys: string[], staffPerTask?: number) => void;
   onUpdateAdminCredentials: (patch: {
     adminDisplayName?: string;
     adminUsername?: string;
@@ -43,12 +86,21 @@ interface AdminStaffAssignmentsViewProps {
   onSignOutAdmin: () => void;
 }
 
-type AdminTab = 'assignments' | 'staff' | 'security';
+type AdminTab = 'annual-plan' | 'staff' | 'security';
+type PlanGroupFilter = 'all' | 'ops' | 'inv';
 
-function normalizeStaffPerm(level?: PermissionLevel): 'none' | 'view' | 'edit' {
-  if (level === 'full' || level === 'edit') return 'edit';
-  if (level === 'view') return 'view';
-  return 'none';
+interface PlanRowDef {
+  moduleKey: string;
+  label: string;
+  group: 'ops' | 'inv';
+}
+
+function getShortStaffDisplay(name: string): string {
+  const cleaned = name.replace(/^(RN|Dr\.?|Sr\.?|Mr\.?|Ms\.?)\s+/i, '').trim();
+  const parts = cleaned.split(/\s+/);
+  if (parts.length === 0) return name;
+  if (parts.length === 1) return parts[0].slice(0, 10);
+  return `${parts[0]} ${parts[1][0]}.`;
 }
 
 export function AdminStaffAssignmentsView({
@@ -57,14 +109,33 @@ export function AdminStaffAssignmentsView({
   onAddStaff,
   onUpdateStaff,
   onDeleteStaff,
-  onSetPermission,
+  onSetAnnualTaskStaff,
+  onCopyAnnualTaskAcrossYear,
+  onCopyAnnualMonthToAllMonths,
+  onAutoRotateAnnualPlan,
   onUpdateAdminCredentials,
   onSwitchProfile,
   onSignOutAdmin,
 }: AdminStaffAssignmentsViewProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('assignments');
-  const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>('all');
+  const today = getTodayIso();
+  const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+  const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('annual-plan');
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [groupFilter, setGroupFilter] = useState<PlanGroupFilter>('all');
   const [moduleSearch, setModuleSearch] = useState('');
+  const [rotateStaffPerTask, setRotateStaffPerTask] = useState<number>(2);
+  const [copySourceMonth, setCopySourceMonth] = useState<number>(currentMonth);
+  const [planFeedback, setPlanFeedback] = useState<string | null>(null);
+
+  // Cell editor modal state (assign 1-4 staff for a single Task x Month)
+  const [editingCell, setEditingCell] = useState<{
+    moduleKey: string;
+    label: string;
+    month: number;
+  } | null>(null);
+  const [draftCellStaffIds, setDraftCellStaffIds] = useState<string[]>([]);
 
   // Add / Edit Staff Modal state
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -73,8 +144,6 @@ export function AdminStaffAssignmentsView({
   const [formRole, setFormRole] = useState('Staff Nurse');
   const [formEmail, setFormEmail] = useState('');
   const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
-  const [formTaskPerms, setFormTaskPerms] = useState<Record<string, PermissionLevel>>({});
-  const [formInvPerms, setFormInvPerms] = useState<Record<string, PermissionLevel>>({});
 
   // Inline delete confirmation state (no window.confirm)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -91,46 +160,130 @@ export function AdminStaffAssignmentsView({
     [accessControl.staffMembers]
   );
 
-  const visibleStaffForMatrix = useMemo(() => {
-    if (selectedStaffFilter === 'all') return activeStaffMembers;
-    return activeStaffMembers.filter((s) => s.id === selectedStaffFilter);
-  }, [activeStaffMembers, selectedStaffFilter]);
+  const staffById = useMemo(() => {
+    const map = new Map<string, WardStaffMember>();
+    for (const s of accessControl.staffMembers) {
+      map.set(s.id, s);
+    }
+    return map;
+  }, [accessControl.staffMembers]);
 
-  const filteredTasks = useMemo(() => {
+  const allPlanRows = useMemo<PlanRowDef[]>(() => {
+    const ops: PlanRowDef[] = TASK_MODULE_DEFINITIONS.map((m) => ({
+      moduleKey: m.id,
+      label: m.label,
+      group: 'ops',
+    }));
+    const inv: PlanRowDef[] = categories.map((c) => ({
+      moduleKey: `inv:${c.id}`,
+      label: c.shortLabel || c.label,
+      group: 'inv',
+    }));
+    return [...ops, ...inv];
+  }, [categories]);
+
+  const filteredPlanRows = useMemo(() => {
     const q = moduleSearch.trim().toLowerCase();
-    if (!q) return TASK_MODULE_DEFINITIONS;
-    return TASK_MODULE_DEFINITIONS.filter(
-      (m) => m.label.toLowerCase().includes(q) || m.description.toLowerCase().includes(q)
-    );
-  }, [moduleSearch]);
+    return allPlanRows.filter((row) => {
+      if (groupFilter !== 'all' && row.group !== groupFilter) return false;
+      if (q && !row.label.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allPlanRows, groupFilter, moduleSearch]);
 
-  const filteredCategories = useMemo(() => {
-    const q = moduleSearch.trim().toLowerCase();
-    if (!q) return categories;
-    return categories.filter(
-      (c) =>
-        c.label.toLowerCase().includes(q) ||
-        c.shortLabel.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q)
-    );
-  }, [categories, moduleSearch]);
+  const yearPlan = accessControl.annualPlan?.[selectedYear] || {};
 
-  const stats = useMemo(() => {
-    const totalStaff = accessControl.staffMembers.length;
-    const activeCount = activeStaffMembers.length;
-    const taskModulesWithStaff = TASK_MODULE_DEFINITIONS.filter((m) =>
-      activeStaffMembers.some((s) => normalizeStaffPerm(s.taskPermissions[m.id]) !== 'none')
-    ).length;
-    const invModulesWithStaff = categories.filter((c) =>
-      activeStaffMembers.some((s) => normalizeStaffPerm(s.inventoryPermissions[c.id]) !== 'none')
-    ).length;
+  const getCellStaffIds = (month: number, moduleKey: string): string[] => {
+    const raw = yearPlan[month]?.[moduleKey] || [];
+    return raw
+      .filter((id) => {
+        const s = staffById.get(id);
+        return Boolean(s && s.status === 'active');
+      })
+      .slice(0, MAX_STAFF_PER_TASK);
+  };
+
+  const yearStats = useMemo(() => {
+    const totalCells = allPlanRows.length * 12;
+    let coveredCells = 0;
+    let currentMonthCovered = 0;
+    for (let m = 1; m <= 12; m += 1) {
+      for (const row of allPlanRows) {
+        const ids = getCellStaffIds(m, row.moduleKey);
+        if (ids.length >= 1) {
+          coveredCells += 1;
+          if (selectedYear === currentYear && m === currentMonth) {
+            currentMonthCovered += 1;
+          }
+        }
+      }
+    }
     return {
-      totalStaff,
-      activeCount,
-      taskModulesWithStaff,
-      invModulesWithStaff,
+      totalCells,
+      coveredCells,
+      currentMonthCovered,
+      totalModules: allPlanRows.length,
     };
-  }, [accessControl.staffMembers, activeStaffMembers, categories]);
+  }, [allPlanRows, yearPlan, staffById, selectedYear, currentYear, currentMonth]);
+
+  const openCellModal = (row: PlanRowDef, month: number) => {
+    setEditingCell({ moduleKey: row.moduleKey, label: row.label, month });
+    setDraftCellStaffIds(getCellStaffIds(month, row.moduleKey));
+  };
+
+  const toggleDraftStaff = (staffId: string) => {
+    setDraftCellStaffIds((prev) => {
+      if (prev.includes(staffId)) {
+        return prev.filter((id) => id !== staffId);
+      }
+      if (prev.length >= MAX_STAFF_PER_TASK) {
+        return prev;
+      }
+      return [...prev, staffId];
+    });
+  };
+
+  const handleSaveCell = () => {
+    if (!editingCell) return;
+    onSetAnnualTaskStaff(selectedYear, editingCell.month, editingCell.moduleKey, draftCellStaffIds);
+    setPlanFeedback(
+      `Updated ${editingCell.label} for ${FULL_MONTH_NAMES[editingCell.month - 1]} ${selectedYear} (${draftCellStaffIds.length}/${MAX_STAFF_PER_TASK} staff assigned).`
+    );
+    setEditingCell(null);
+  };
+
+  const handleApplyCellToAllMonths = () => {
+    if (!editingCell) return;
+    onCopyAnnualTaskAcrossYear(
+      selectedYear,
+      editingCell.month,
+      editingCell.moduleKey,
+      draftCellStaffIds
+    );
+    setPlanFeedback(
+      `Applied ${draftCellStaffIds.length} assigned staff on "${editingCell.label}" across all 12 months of ${selectedYear}.`
+    );
+    setEditingCell(null);
+  };
+
+  const handleAutoRotate = () => {
+    const keys = allPlanRows.map((r) => r.moduleKey);
+    const capped = Math.max(
+      1,
+      Math.min(MAX_STAFF_PER_TASK, rotateStaffPerTask, activeStaffMembers.length || 1)
+    );
+    onAutoRotateAnnualPlan(selectedYear, keys, capped);
+    setPlanFeedback(
+      `Auto-rotated ${activeStaffMembers.length} active staff across all 12 months of ${selectedYear} (${capped} staff per task).`
+    );
+  };
+
+  const handleCopyMonthAcrossYear = () => {
+    onCopyAnnualMonthToAllMonths(selectedYear, copySourceMonth);
+    setPlanFeedback(
+      `Copied ${FULL_MONTH_NAMES[copySourceMonth - 1]} ${selectedYear} assignments to all 12 months of ${selectedYear}.`
+    );
+  };
 
   const openAddStaffModal = () => {
     setEditingStaffId(null);
@@ -138,8 +291,6 @@ export function AdminStaffAssignmentsView({
     setFormRole('Staff Nurse');
     setFormEmail('');
     setFormStatus('active');
-    setFormTaskPerms({ schedule: 'edit' });
-    setFormInvPerms({});
     setStaffModalOpen(true);
   };
 
@@ -149,8 +300,6 @@ export function AdminStaffAssignmentsView({
     setFormRole(member.roleTitle);
     setFormEmail(member.email || '');
     setFormStatus(member.status);
-    setFormTaskPerms({ ...member.taskPermissions });
-    setFormInvPerms({ ...member.inventoryPermissions });
     setStaffModalOpen(true);
   };
 
@@ -159,48 +308,24 @@ export function AdminStaffAssignmentsView({
     const cleanedName = formName.trim();
     if (!cleanedName) return;
     const cleanedEmail = formEmail.trim();
-    const payload: Omit<WardStaffMember, 'id'> = {
-      name: cleanedName,
-      roleTitle: formRole.trim() || 'Staff Nurse',
-      email: cleanedEmail || undefined,
-      status: formStatus,
-      taskPermissions: formTaskPerms,
-      inventoryPermissions: formInvPerms,
-    };
     if (editingStaffId) {
-      onUpdateStaff(editingStaffId, payload);
+      onUpdateStaff(editingStaffId, {
+        name: cleanedName,
+        roleTitle: formRole.trim() || 'Staff Nurse',
+        email: cleanedEmail || undefined,
+        status: formStatus,
+      });
     } else {
-      onAddStaff(payload);
+      onAddStaff({
+        name: cleanedName,
+        roleTitle: formRole.trim() || 'Staff Nurse',
+        email: cleanedEmail || undefined,
+        status: formStatus,
+        taskPermissions: { history: 'view' },
+        inventoryPermissions: {},
+      });
     }
     setStaffModalOpen(false);
-  };
-
-  const toggleModalPermission = (group: 'task' | 'inventory', key: string) => {
-    if (group === 'task') {
-      setFormTaskPerms((prev) => {
-        const current = normalizeStaffPerm(prev[key]);
-        const next: PermissionLevel =
-          current === 'none' ? 'edit' : current === 'edit' ? 'view' : 'none';
-        return { ...prev, [key]: next };
-      });
-    } else {
-      setFormInvPerms((prev) => {
-        const current = normalizeStaffPerm(prev[key]);
-        const next: PermissionLevel =
-          current === 'none' ? 'edit' : current === 'edit' ? 'view' : 'none';
-        return { ...prev, [key]: next };
-      });
-    }
-  };
-
-  const handleAssignRowToAll = (
-    group: 'task' | 'inventory',
-    moduleKey: string,
-    level: 'edit' | 'none'
-  ) => {
-    for (const member of visibleStaffForMatrix) {
-      onSetPermission(member.id, group, moduleKey, level);
-    }
   };
 
   const handleSaveAdminCredentials = (e: React.FormEvent) => {
@@ -214,36 +339,53 @@ export function AdminStaffAssignmentsView({
     setTimeout(() => setCredentialsSaved(false), 3000);
   };
 
-  const countAssigned = (map: Record<string, PermissionLevel>, keys: string[]) =>
-    keys.filter((k) => normalizeStaffPerm(map[k]) !== 'none').length;
+  const countStaffMonthTasks = (staffId: string, year: number, month: number): number => {
+    const monthMap = accessControl.annualPlan?.[year]?.[month] || {};
+    return allPlanRows.filter((row) => (monthMap[row.moduleKey] || []).includes(staffId)).length;
+  };
+
+  const countStaffYearSlots = (staffId: string, year: number): number => {
+    let total = 0;
+    const yr = accessControl.annualPlan?.[year] || {};
+    for (let m = 1; m <= 12; m += 1) {
+      const monthMap = yr[m] || {};
+      for (const row of allPlanRows) {
+        if ((monthMap[row.moduleKey] || []).includes(staffId)) total += 1;
+      }
+    }
+    return total;
+  };
+
+  const yearOptions = [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <section className="rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white p-6 shadow-sm">
+      <section className="no-print rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-violet-100 text-xs font-medium uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" />
-              Admin Control Center
+              Admin Control Center · Ward 208
             </div>
             <h2 className="text-xl font-semibold tracking-tight text-white">
-              Admin &amp; Staff Task Assignments
+              Full Year Staff Plan &amp; Admin Control
             </h2>
             <p className="text-sm text-violet-100/95 max-w-2xl">
-              Only the Admin account can add or delete items, tasks, store rooms, and inventory
-              areas. Assign specific ward staff to each Ward Operations task and Inventory &amp;
-              Expiry category below.
+              Assign <strong>1–4 staff members</strong> to each Ward Operations task and Inventory
+              &amp; Expiry area for every month of the year. During each month,{' '}
+              <strong>only the assigned staff can perform/edit the task</strong> while all other
+              staff have <strong>View-Only</strong> access.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={openAddStaffModal}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-violet-700 hover:bg-violet-50 text-xs font-semibold shadow-sm transition-colors cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
-              Add Staff Member
+              Add Staff
             </button>
             <button
               type="button"
@@ -259,48 +401,52 @@ export function AdminStaffAssignmentsView({
         {/* Summary Metrics Strip */}
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
-            <div className="text-[11px] text-violet-100 font-medium">Admin Authority</div>
-            <div className="text-sm font-semibold text-white mt-0.5">
-              {accessControl.adminDisplayName} · Full
+            <div className="text-[11px] text-violet-100 font-medium">Staff per Task Limit</div>
+            <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
+              1 – {MAX_STAFF_PER_TASK} Staff / Month
             </div>
           </div>
           <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
-            <div className="text-[11px] text-violet-100 font-medium">Active Staff</div>
+            <div className="text-[11px] text-violet-100 font-medium">Active Ward Staff</div>
             <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
-              {stats.activeCount} / {stats.totalStaff}
-            </div>
-          </div>
-          <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
-            <div className="text-[11px] text-violet-100 font-medium">Ward Operations Assigned</div>
-            <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
-              {stats.taskModulesWithStaff} / {TASK_MODULE_DEFINITIONS.length}
+              {activeStaffMembers.length} / {accessControl.staffMembers.length}
             </div>
           </div>
           <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
             <div className="text-[11px] text-violet-100 font-medium">
-              Inventory &amp; Expiry Assigned
+              {selectedYear} Annual Coverage
             </div>
             <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
-              {stats.invModulesWithStaff} / {categories.length}
+              {yearStats.coveredCells} / {yearStats.totalCells} slots
+            </div>
+          </div>
+          <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
+            <div className="text-[11px] text-violet-100 font-medium">
+              Active Month ({SHORT_MONTH_NAMES[currentMonth - 1]} {currentYear})
+            </div>
+            <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
+              {selectedYear === currentYear
+                ? `${yearStats.currentMonthCovered} / ${yearStats.totalModules} tasks assigned`
+                : `${yearStats.totalModules} tasks tracked`}
             </div>
           </div>
         </div>
       </section>
 
       {/* Tabs Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="inline-flex items-center gap-1.5 bg-white p-1 rounded-lg border border-slate-200 shadow-xs">
           <button
             type="button"
-            onClick={() => setActiveTab('assignments')}
+            onClick={() => setActiveTab('annual-plan')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === 'assignments'
+              activeTab === 'annual-plan'
                 ? 'bg-violet-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <ClipboardCheck className="w-3.5 h-3.5" />
-            Task &amp; Inventory Assignments
+            <Calendar className="w-3.5 h-3.5" />
+            Full Year Plan (12 Months)
           </button>
           <button
             type="button"
@@ -324,324 +470,311 @@ export function AdminStaffAssignmentsView({
             }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
-            Admin Account &amp; Authority
+            Admin Account &amp; Rules
           </button>
         </div>
 
-        {activeTab === 'assignments' && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={moduleSearch}
-                onChange={(e) => setModuleSearch(e.target.value)}
-                placeholder="Filter task or inventory..."
-                className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600 w-52"
-              />
-            </div>
+        {activeTab === 'annual-plan' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs font-semibold text-slate-600">Plan Year:</label>
             <select
-              value={selectedStaffFilter}
-              onChange={(e) => setSelectedStaffFilter(e.target.value)}
-              aria-label="Filter by staff member"
-              className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-600"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              aria-label="Select annual plan year"
+              className="px-3 py-1.5 text-xs font-semibold font-mono bg-white border border-violet-300 rounded-md text-violet-900 focus:outline-none focus:ring-2 focus:ring-violet-600"
             >
-              <option value="all">All Active Staff ({activeStaffMembers.length})</option>
-              {activeStaffMembers.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
+              {yearOptions.map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr} {yr === currentYear ? '(Current)' : ''}
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print {selectedYear} Plan
+            </button>
           </div>
         )}
       </div>
 
-      {/* TAB 1: TASK & INVENTORY ASSIGNMENTS */}
-      {activeTab === 'assignments' && (
-        <div className="space-y-6">
-          {/* Authority Legend */}
-          <div className="bg-white border border-violet-200/80 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-2 text-xs text-slate-700">
-              <Lock className="w-4 h-4 text-violet-600 shrink-0" />
-              <span>
-                <strong className="text-slate-900">Admin Add/Delete Lock:</strong> Assigned staff
-                can log checks, update quantities/expiries, and print A4 sheets, while adding or
-                deleting items &amp; tasks remains exclusive to Admin.
+      {/* TAB 1: FULL YEAR PLAN (12-MONTH MATRIX) */}
+      {activeTab === 'annual-plan' && (
+        <div className="space-y-4">
+          {/* Plan Feedback Banner */}
+          {planFeedback && (
+            <div className="no-print px-4 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                {planFeedback}
               </span>
+              <button
+                type="button"
+                onClick={() => setPlanFeedback(null)}
+                className="font-semibold opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                Dismiss
+              </button>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-medium">
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block" />
-                Edit / Log (Assigned)
+          )}
+
+          {/* Planning Tools & Filter Strip */}
+          <div className="no-print bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Group Filter + Search */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  {(
+                    [
+                      { id: 'all', label: `All (${allPlanRows.length})` },
+                      { id: 'ops', label: 'Ward Ops' },
+                      { id: 'inv', label: 'Inventory & Expiry' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setGroupFilter(opt.id)}
+                      className={`px-2.5 py-1 rounded font-medium cursor-pointer ${
+                        groupFilter === opt.id
+                          ? 'bg-white text-violet-800 shadow-2xs font-semibold'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={moduleSearch}
+                    onChange={(e) => setModuleSearch(e.target.value)}
+                    placeholder="Filter task or inventory..."
+                    className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600 w-48"
+                  />
+                </div>
+              </div>
+
+              {/* Bulk Annual Planning Helpers */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 bg-violet-50/70 border border-violet-200 rounded-md px-2 py-1">
+                  <select
+                    value={rotateStaffPerTask}
+                    onChange={(e) => setRotateStaffPerTask(Number(e.target.value))}
+                    aria-label="Staff per task for rotation"
+                    className="text-xs font-medium bg-white border border-violet-200 rounded px-1.5 py-0.5 text-violet-900"
+                  >
+                    {[1, 2, 3, 4].map((n) => (
+                      <option key={n} value={n}>
+                        {n} staff/task
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleAutoRotate}
+                    disabled={activeStaffMembers.length === 0}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Auto-Rotate {selectedYear}
+                  </button>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2 py-1">
+                  <select
+                    value={copySourceMonth}
+                    onChange={(e) => setCopySourceMonth(Number(e.target.value))}
+                    aria-label="Source month to copy across year"
+                    className="text-xs font-medium bg-white border border-slate-200 rounded px-1.5 py-0.5 text-slate-700"
+                  >
+                    {FULL_MONTH_NAMES.map((name, i) => (
+                      <option key={name} value={i + 1}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleCopyMonthAcrossYear}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Copy to All 12 Mo
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+              <span className="flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                Click any month cell below to assign <strong>1–4 staff</strong>. Only assigned staff
+                can edit during that month; all other staff can view.
               </span>
-              <span className="inline-flex items-center gap-1 text-sky-700">
-                <span className="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block" />
-                View Only
-              </span>
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <span className="w-2.5 h-2.5 rounded-sm bg-slate-200 inline-block" />
-                Not Assigned
+              <span className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400 inline-block" />
+                  1–4 Assigned
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-50 border border-amber-300 inline-block" />
+                  0 Assigned
+                </span>
               </span>
             </div>
           </div>
 
-          {activeStaffMembers.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
-              <Users className="w-8 h-8 text-violet-500 mx-auto mb-2" />
-              <h3 className="text-sm font-semibold text-slate-900">No Active Staff Members</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Add at least one active staff member to assign Ward Operations and Inventory tasks.
-              </p>
-              <button
-                type="button"
-                onClick={openAddStaffModal}
-                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                Add First Staff Member
-              </button>
+          {/* Official Print Header for Annual Plan */}
+          <div className="hidden print:block pb-3 border-b-2 border-slate-900">
+            <h1 className="text-base font-bold text-slate-950">
+              Ward 208 — Full Year Staff Assignment Plan ({selectedYear})
+            </h1>
+            <p className="text-xs text-slate-700">
+              1–4 staff assigned per task per month. During each month, only assigned staff can
+              perform/edit the task; all other staff have View-Only access.
+            </p>
+          </div>
+
+          {/* 12-Month Full Year Plan Table */}
+          <section className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs min-w-[1080px]">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-700 border-r border-slate-200 min-w-[210px]">
+                      Task / Inventory ({selectedYear})
+                    </th>
+                    {SHORT_MONTH_NAMES.map((mLabel, idx) => {
+                      const monthNum = idx + 1;
+                      const isCurrentCol =
+                        selectedYear === currentYear && monthNum === currentMonth;
+                      return (
+                        <th
+                          key={mLabel}
+                          className={`px-2 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider border-r border-slate-200/70 last:border-r-0 min-w-[82px] ${
+                            isCurrentCol
+                              ? 'bg-violet-600 text-white'
+                              : 'text-slate-600'
+                          }`}
+                        >
+                          <div>{mLabel}</div>
+                          {isCurrentCol && (
+                            <div className="text-[9px] font-medium text-violet-100 normal-case">
+                              Active
+                            </div>
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredPlanRows.map((row, rowIdx) => {
+                    const prevRow = filteredPlanRows[rowIdx - 1];
+                    const showGroupHeader = !prevRow || prevRow.group !== row.group;
+
+                    return (
+                      <Fragment key={row.moduleKey}>
+                        {showGroupHeader && (
+                          <tr className="bg-slate-100/80">
+                            <td
+                              colSpan={13}
+                              className={`px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                                row.group === 'ops' ? 'text-teal-800' : 'text-indigo-800'
+                              }`}
+                            >
+                              {row.group === 'ops'
+                                ? 'Ward Operations Tasks'
+                                : 'Inventory & Expiry Categories'}
+                            </td>
+                          </tr>
+                        )}
+                        <tr className="hover:bg-slate-50/50">
+                          <td className="sticky left-0 z-10 bg-white px-4 py-2.5 font-semibold text-slate-900 border-r border-slate-200">
+                            <div className="truncate max-w-[200px]" title={row.label}>
+                              {row.label}
+                            </div>
+                          </td>
+                          {SHORT_MONTH_NAMES.map((mLabel, idx) => {
+                            const monthNum = idx + 1;
+                            const ids = getCellStaffIds(monthNum, row.moduleKey);
+                            const isCurrentCol =
+                              selectedYear === currentYear && monthNum === currentMonth;
+                            const names = ids
+                              .map((id) => staffById.get(id)?.name)
+                              .filter(Boolean) as string[];
+
+                            return (
+                              <td
+                                key={`${row.moduleKey}-${mLabel}`}
+                                className={`p-1.5 align-top border-r border-slate-100 last:border-r-0 ${
+                                  isCurrentCol ? 'bg-violet-50/50' : ''
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openCellModal(row, monthNum)}
+                                  title={`${row.label} — ${FULL_MONTH_NAMES[idx]} ${selectedYear}: ${
+                                    names.length > 0 ? names.join(', ') : 'Unassigned (click to assign 1–4 staff)'
+                                  }`}
+                                  className={`w-full min-h-[54px] rounded-md border p-1.5 text-left transition-all cursor-pointer flex flex-col justify-between ${
+                                    ids.length > 0
+                                      ? isCurrentCol
+                                        ? 'bg-emerald-50 border-emerald-300 hover:border-violet-500 hover:shadow-xs'
+                                        : 'bg-emerald-50/45 border-emerald-200/80 hover:border-violet-400 hover:bg-emerald-50'
+                                      : 'bg-amber-50/60 border-amber-200 hover:border-violet-400'
+                                  }`}
+                                >
+                                  {names.length > 0 ? (
+                                    <div className="space-y-0.5">
+                                      {names.slice(0, 2).map((n) => (
+                                        <div
+                                          key={n}
+                                          className="text-[10px] leading-tight font-medium text-slate-800 truncate"
+                                        >
+                                          {getShortStaffDisplay(n)}
+                                        </div>
+                                      ))}
+                                      {names.length > 2 && (
+                                        <div className="text-[10px] leading-tight font-semibold text-emerald-700">
+                                          +{names.length - 2} more
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="text-[10px] font-medium text-amber-700">
+                                      Assign
+                                    </div>
+                                  )}
+                                  <div className="mt-1 flex items-center justify-between text-[9px] font-mono tabular-nums">
+                                    <span
+                                      className={
+                                        ids.length > 0
+                                          ? 'text-emerald-700 font-semibold'
+                                          : 'text-amber-700 font-semibold'
+                                      }
+                                    >
+                                      {ids.length}/{MAX_STAFF_PER_TASK}
+                                    </span>
+                                  </div>
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <>
-              {/* Ward Operations Matrix */}
-              <section className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-teal-50 via-cyan-50/70 to-white border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                      <ClipboardCheck className="w-4 h-4 text-teal-600" />
-                      Ward Operations Assignments
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Assign specific staff to weekly/monthly tasks, crash cart checks, pharmacy
-                      forms, environmental rounds, oxygen cylinders, and maintenance follow-up.
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono tabular-nums font-semibold text-teal-700">
-                    {filteredTasks.length} modules
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {filteredTasks.map((mod) => {
-                    const assignedForRow = activeStaffMembers.filter(
-                      (s) => normalizeStaffPerm(s.taskPermissions[mod.id]) !== 'none'
-                    );
-                    return (
-                      <div
-                        key={mod.id}
-                        className="p-4 hover:bg-slate-50/60 transition-colors space-y-3"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-semibold text-slate-900">
-                                {mod.label}
-                              </span>
-                              <span className="text-[11px] font-mono tabular-nums text-teal-700 bg-teal-50 border border-teal-200/80 rounded px-1.5 py-0.5">
-                                {assignedForRow.length} assigned
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{mod.description}</p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleAssignRowToAll('task', mod.id, 'edit')}
-                              className="px-2.5 py-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md cursor-pointer"
-                            >
-                              Assign All
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAssignRowToAll('task', mod.id, 'none')}
-                              className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md cursor-pointer"
-                            >
-                              Clear
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                          {visibleStaffForMatrix.map((member) => {
-                            const level = normalizeStaffPerm(member.taskPermissions[mod.id]);
-                            return (
-                              <div
-                                key={member.id}
-                                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors ${
-                                  level === 'edit'
-                                    ? 'bg-emerald-50/60 border-emerald-200'
-                                    : level === 'view'
-                                      ? 'bg-sky-50/60 border-sky-200'
-                                      : 'bg-white border-slate-200'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-slate-900 truncate">
-                                    {member.name}
-                                  </div>
-                                  <div className="text-[11px] text-slate-500 truncate">
-                                    {member.roleTitle}
-                                  </div>
-                                </div>
-                                <div className="inline-flex items-center rounded-md border border-slate-200 bg-white p-0.5 shrink-0">
-                                  {(['none', 'view', 'edit'] as const).map((opt) => {
-                                    const active = level === opt;
-                                    const activeStyle =
-                                      opt === 'edit'
-                                        ? 'bg-emerald-600 text-white'
-                                        : opt === 'view'
-                                          ? 'bg-sky-600 text-white'
-                                          : 'bg-slate-700 text-white';
-                                    return (
-                                      <button
-                                        key={opt}
-                                        type="button"
-                                        onClick={() =>
-                                          onSetPermission(member.id, 'task', mod.id, opt)
-                                        }
-                                        className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
-                                          active
-                                            ? activeStyle
-                                            : 'text-slate-600 hover:bg-slate-100'
-                                        }`}
-                                      >
-                                        {opt === 'none' ? 'Off' : opt === 'view' ? 'View' : 'Edit'}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* Inventory & Expiry Matrix */}
-              <section className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-50 via-violet-50/70 to-white border-b border-slate-200 flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-indigo-600" />
-                      Inventory &amp; Expiry Assignments
-                    </h3>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      Assign specific staff to Medical Equipment, Store Items, Preparation Room,
-                      Trolleys, Stock IV Fluids &amp; Meds, Emergency Transfer Bag, and custom
-                      areas.
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono tabular-nums font-semibold text-indigo-700">
-                    {filteredCategories.length} categories
-                  </span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {filteredCategories.map((cat) => {
-                    const assignedForRow = activeStaffMembers.filter(
-                      (s) => normalizeStaffPerm(s.inventoryPermissions[cat.id]) !== 'none'
-                    );
-                    return (
-                      <div
-                        key={cat.id}
-                        className="p-4 hover:bg-slate-50/60 transition-colors space-y-3"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-semibold text-slate-900">
-                                {cat.label}
-                              </span>
-                              <span className="text-[11px] font-mono tabular-nums text-indigo-700 bg-indigo-50 border border-indigo-200/80 rounded px-1.5 py-0.5">
-                                {assignedForRow.length} assigned
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-                              {cat.description}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleAssignRowToAll('inventory', cat.id, 'edit')}
-                              className="px-2.5 py-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md cursor-pointer"
-                            >
-                              Assign All
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAssignRowToAll('inventory', cat.id, 'none')}
-                              className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md cursor-pointer"
-                            >
-                              Clear
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                          {visibleStaffForMatrix.map((member) => {
-                            const level = normalizeStaffPerm(member.inventoryPermissions[cat.id]);
-                            return (
-                              <div
-                                key={member.id}
-                                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors ${
-                                  level === 'edit'
-                                    ? 'bg-emerald-50/60 border-emerald-200'
-                                    : level === 'view'
-                                      ? 'bg-sky-50/60 border-sky-200'
-                                      : 'bg-white border-slate-200'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-slate-900 truncate">
-                                    {member.name}
-                                  </div>
-                                  <div className="text-[11px] text-slate-500 truncate">
-                                    {member.roleTitle}
-                                  </div>
-                                </div>
-                                <div className="inline-flex items-center rounded-md border border-slate-200 bg-white p-0.5 shrink-0">
-                                  {(['none', 'view', 'edit'] as const).map((opt) => {
-                                    const active = level === opt;
-                                    const activeStyle =
-                                      opt === 'edit'
-                                        ? 'bg-emerald-600 text-white'
-                                        : opt === 'view'
-                                          ? 'bg-sky-600 text-white'
-                                          : 'bg-slate-700 text-white';
-                                    return (
-                                      <button
-                                        key={opt}
-                                        type="button"
-                                        onClick={() =>
-                                          onSetPermission(member.id, 'inventory', cat.id, opt)
-                                        }
-                                        className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
-                                          active
-                                            ? activeStyle
-                                            : 'text-slate-600 hover:bg-slate-100'
-                                        }`}
-                                      >
-                                        {opt === 'none' ? 'Off' : opt === 'view' ? 'View' : 'Edit'}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            </>
-          )}
+          </section>
         </div>
       )}
 
@@ -652,8 +785,8 @@ export function AdminStaffAssignmentsView({
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Ward Staff Directory</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Add nurses or ward coordinators, edit their task assignments, or switch into a staff
-                profile to preview their restricted view.
+                Add nurses or ward staff to include them in the Full Year Plan, or switch into a
+                staff profile to test their current-month Edit vs View-Only access.
               </p>
             </div>
             <button
@@ -672,18 +805,18 @@ export function AdminStaffAssignmentsView({
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   <th className="px-4 py-3">Staff Member</th>
                   <th className="px-4 py-3">Role / Title</th>
-                  <th className="px-4 py-3 text-center">Ward Ops</th>
-                  <th className="px-4 py-3 text-center">Inventory &amp; Expiry</th>
+                  <th className="px-4 py-3 text-center">
+                    {SHORT_MONTH_NAMES[currentMonth - 1]} {currentYear} Tasks
+                  </th>
+                  <th className="px-4 py-3 text-center">{selectedYear} Total Slots</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {accessControl.staffMembers.map((member) => {
-                  const taskKeys = TASK_MODULE_DEFINITIONS.map((m) => m.id);
-                  const invKeys = categories.map((c) => c.id);
-                  const assignedTasks = countAssigned(member.taskPermissions, taskKeys);
-                  const assignedInvs = countAssigned(member.inventoryPermissions, invKeys);
+                  const thisMonthCount = countStaffMonthTasks(member.id, currentYear, currentMonth);
+                  const yearSlotsCount = countStaffYearSlots(member.id, selectedYear);
                   const confirming = confirmDeleteId === member.id;
 
                   return (
@@ -695,11 +828,11 @@ export function AdminStaffAssignmentsView({
                         )}
                       </td>
                       <td className="px-4 py-3 text-slate-700">{member.roleTitle}</td>
-                      <td className="px-4 py-3 text-center font-mono tabular-nums font-semibold text-teal-700">
-                        {assignedTasks} / {taskKeys.length}
+                      <td className="px-4 py-3 text-center font-mono tabular-nums font-semibold text-emerald-700">
+                        {thisMonthCount} / {allPlanRows.length}
                       </td>
-                      <td className="px-4 py-3 text-center font-mono tabular-nums font-semibold text-indigo-700">
-                        {assignedInvs} / {invKeys.length}
+                      <td className="px-4 py-3 text-center font-mono tabular-nums font-semibold text-violet-700">
+                        {yearSlotsCount}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <button
@@ -735,7 +868,7 @@ export function AdminStaffAssignmentsView({
                             type="button"
                             onClick={() => openEditStaffModal(member)}
                             className="p-1.5 rounded-md text-slate-600 hover:text-violet-700 hover:bg-violet-50 cursor-pointer"
-                            title="Edit staff & assignments"
+                            title="Edit staff details"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -774,21 +907,13 @@ export function AdminStaffAssignmentsView({
                     </tr>
                   );
                 })}
-                {accessControl.staffMembers.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      No staff members added yet. Click &ldquo;Add Staff Member&rdquo; to create
-                      one.
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
         </section>
       )}
 
-      {/* TAB 3: ADMIN ACCOUNT & AUTHORITY */}
+      {/* TAB 3: ADMIN ACCOUNT & RULES */}
       {activeTab === 'security' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <section className="bg-white border border-slate-200 rounded-xl shadow-xs p-5 space-y-4">
@@ -799,7 +924,8 @@ export function AdminStaffAssignmentsView({
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Admin Account Credentials</h3>
                 <p className="text-xs text-slate-500">
-                  Required when switching back from a Staff profile to Admin full control.
+                  Admin starts signed out by default; enter these credentials to unlock full
+                  control.
                 </p>
               </div>
             </div>
@@ -884,10 +1010,10 @@ export function AdminStaffAssignmentsView({
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">
-                  Role Authority Breakdown
+                  Monthly Access Control Rules
                 </h3>
                 <p className="text-xs text-slate-500">
-                  How permissions are enforced across Ward Operations and Inventory &amp; Expiry.
+                  Enforced automatically each calendar month based on the Full Year Plan.
                 </p>
               </div>
             </div>
@@ -898,45 +1024,39 @@ export function AdminStaffAssignmentsView({
                 <ul className="mt-1.5 space-y-1 text-slate-700">
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                    Add &amp; delete inventory items, tasks, store rooms, cylinders, and custom areas
+                    Plans the full 12-month roster (1–4 staff per task per month)
                   </li>
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                    Add, edit, deactivate, or delete ward staff and assign their modules
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                    Export/import JSON backups, update ward profile, and reset ward data
+                    Exclusive authority to add &amp; delete items, tasks, store rooms, and staff
                   </li>
                 </ul>
               </div>
 
               <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200">
                 <div className="font-semibold text-emerald-900">
-                  Assigned Staff (Edit / Log)
+                  Assigned Staff for Current Month (1–4 Staff)
                 </div>
                 <ul className="mt-1.5 space-y-1 text-slate-700">
                   <li className="flex items-center gap-1.5">
                     <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    Sees only their assigned Ward Operations and Inventory &amp; Expiry sections
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    Can perform checks, update stock counts/expiry dates, and print official A4
-                    reports
+                    Can perform the task, log checks, update counts/expiries, and print A4 reports
                   </li>
                   <li className="flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    Cannot add or delete items, tasks, store rooms, or access Admin settings
+                    Cannot add or delete items or tasks (Admin only)
                   </li>
                 </ul>
               </div>
 
               <div className="p-3 rounded-lg bg-sky-50/70 border border-sky-200">
-                <div className="font-semibold text-sky-900">Assigned Staff (View Only)</div>
+                <div className="font-semibold text-sky-900">
+                  Other Staff (Not Assigned This Month)
+                </div>
                 <p className="mt-1 text-slate-700">
-                  Can view assigned checklists and print A4 reports; all editing, adding, and
-                  deleting controls are disabled.
+                  Can open and view every Ward Operations and Inventory &amp; Expiry section and
+                  print A4 sheets in <strong>View-Only</strong> mode; editing is locked until their
+                  assigned month.
                 </p>
               </div>
             </div>
@@ -944,17 +1064,140 @@ export function AdminStaffAssignmentsView({
         </div>
       )}
 
+      {/* ASSIGN 1-4 STAFF TO TASK x MONTH MODAL */}
+      {editingCell && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-violet-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] text-violet-100 font-medium uppercase tracking-wider">
+                  {FULL_MONTH_NAMES[editingCell.month - 1]} {selectedYear}
+                </div>
+                <h3 className="text-base font-semibold truncate">{editingCell.label}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCell(null)}
+                className="p-1.5 rounded-md text-white/90 hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-600 font-medium">
+                  Select <strong>1–{MAX_STAFF_PER_TASK} staff</strong> allowed to edit this month:
+                </span>
+                <span
+                  className={`font-mono tabular-nums font-semibold px-2 py-0.5 rounded ${
+                    draftCellStaffIds.length === 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {draftCellStaffIds.length} / {MAX_STAFF_PER_TASK}
+                </span>
+              </div>
+
+              {draftCellStaffIds.length === 0 && (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  Select at least 1 staff member so staff can perform this task in{' '}
+                  {SHORT_MONTH_NAMES[editingCell.month - 1]}.
+                </div>
+              )}
+
+              {draftCellStaffIds.length >= MAX_STAFF_PER_TASK && (
+                <div className="p-2.5 rounded-lg bg-violet-50 border border-violet-200 text-[11px] text-violet-900">
+                  Maximum of {MAX_STAFF_PER_TASK} staff reached for this task. Uncheck one to
+                  replace.
+                </div>
+              )}
+
+              <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                {activeStaffMembers.map((member) => {
+                  const selected = draftCellStaffIds.includes(member.id);
+                  const disabled = !selected && draftCellStaffIds.length >= MAX_STAFF_PER_TASK;
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => toggleDraftStaff(member.id)}
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border text-left transition-colors ${
+                        selected
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-950 cursor-pointer'
+                          : disabled
+                            ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+                            : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50 cursor-pointer'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">{member.name}</div>
+                        <div className="text-[11px] opacity-75 truncate">{member.roleTitle}</div>
+                      </div>
+                      <span
+                        className={`w-5 h-5 rounded flex items-center justify-center shrink-0 border ${
+                          selected
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : 'bg-white border-slate-300'
+                        }`}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+                {activeStaffMembers.length === 0 && (
+                  <p className="text-xs text-slate-500 text-center py-4">
+                    No active staff members. Add staff in the Staff Directory tab first.
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleApplyCellToAllMonths}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Apply to All 12 Months
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingCell(null)}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-md cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveCell}
+                    className="px-4 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-md cursor-pointer"
+                  >
+                    Save {SHORT_MONTH_NAMES[editingCell.month - 1]}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ADD / EDIT STAFF MODAL */}
       {staffModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div className="bg-white border border-violet-200 rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white border border-violet-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
             <div className="px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold">
-                  {editingStaffId ? 'Edit Staff Member & Assignments' : 'Add Ward Staff Member'}
+                  {editingStaffId ? 'Edit Staff Member' : 'Add Ward Staff Member'}
                 </h3>
                 <p className="text-xs text-violet-100 mt-0.5">
-                  Click any module below to cycle between Off, Edit / Log, and View Only
+                  Staff can be assigned to 1–4 slots per task in the Full Year Plan
                 </p>
               </div>
               <button
@@ -966,137 +1209,54 @@ export function AdminStaffAssignmentsView({
               </button>
             </div>
 
-            <form
-              onSubmit={handleSaveStaffModal}
-              className="flex-1 overflow-y-auto p-5 space-y-5"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g., RN Mariam Al-Khalifa"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Role / Title
-                  </label>
-                  <input
-                    type="text"
-                    value={formRole}
-                    onChange={(e) => setFormRole(e.target.value)}
-                    placeholder="e.g., Senior Staff Nurse"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Hospital Email (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={formEmail}
-                    onChange={(e) => setFormEmail(e.target.value)}
-                    placeholder="name@hospitals.gov.bh"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-                  <select
-                    value={formStatus}
-                    onChange={(e) => setFormStatus(e.target.value as 'active' | 'inactive')}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
-                </div>
+            <form onSubmit={handleSaveStaffModal} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g., RN Mariam Al-Khalifa"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                />
               </div>
-
-              {/* Quick Assignment Picker: Ward Operations */}
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-                  Ward Operations Tasks
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {TASK_MODULE_DEFINITIONS.map((mod) => {
-                    const level = normalizeStaffPerm(formTaskPerms[mod.id]);
-                    return (
-                      <button
-                        key={mod.id}
-                        type="button"
-                        onClick={() => toggleModalPermission('task', mod.id)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                          level === 'edit'
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                            : level === 'view'
-                              ? 'bg-sky-50 border-sky-300 text-sky-950'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="font-medium truncate">{mod.label}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
-                            level === 'edit'
-                              ? 'bg-emerald-600 text-white'
-                              : level === 'view'
-                                ? 'bg-sky-600 text-white'
-                                : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {level === 'edit' ? 'Edit / Log' : level === 'view' ? 'View' : 'Off'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Role / Title
+                </label>
+                <input
+                  type="text"
+                  value={formRole}
+                  onChange={(e) => setFormRole(e.target.value)}
+                  placeholder="e.g., Senior Staff Nurse"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                />
               </div>
-
-              {/* Quick Assignment Picker: Inventory & Expiry */}
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-                  Inventory &amp; Expiry Categories
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {categories.map((cat) => {
-                    const level = normalizeStaffPerm(formInvPerms[cat.id]);
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => toggleModalPermission('inventory', cat.id)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                          level === 'edit'
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                            : level === 'view'
-                              ? 'bg-sky-50 border-sky-300 text-sky-950'
-                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="font-medium truncate">{cat.shortLabel}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
-                            level === 'edit'
-                              ? 'bg-emerald-600 text-white'
-                              : level === 'view'
-                                ? 'bg-sky-600 text-white'
-                                : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {level === 'edit' ? 'Edit / Log' : level === 'view' ? 'View' : 'Off'}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Hospital Email (optional)
+                </label>
+                <input
+                  type="text"
+                  value={formEmail}
+                  onChange={(e) => setFormEmail(e.target.value)}
+                  placeholder="name@hospitals.gov.bh"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                <select
+                  value={formStatus}
+                  onChange={(e) => setFormStatus(e.target.value as 'active' | 'inactive')}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-violet-600"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">

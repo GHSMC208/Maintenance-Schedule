@@ -594,12 +594,25 @@ export interface HistoryRetentionMeta {
   lastDeletedEntriesCount: number;
 }
 
+/**
+ * Full-year monthly staff assignment plan:
+ * - Each moduleKey is a Ward Operations key (e.g. 'schedule', 'crash-cart', 'oxygen', ...)
+ *   or an Inventory & Expiry key prefixed with 'inv:' (e.g. 'inv:equipment', 'inv:store', ...).
+ * - Each month (1..12) holds 1–4 assigned staff member IDs per moduleKey.
+ * - During a given month, only the assigned staff (plus Admin) can edit/perform that task;
+ *   all other staff have View-Only access.
+ */
+export type MonthlyStaffAssignments = Record<string, string[]>;
+export type YearlyStaffPlan = Record<number, MonthlyStaffAssignments>;
+export type AnnualPlanByYear = Record<number, YearlyStaffPlan>;
+
 export interface WardAccessControlState {
   adminUsername: string;
   adminPassword: string;
   adminDisplayName: string;
   activeProfileId: string; // 'admin' or WardStaffMember.id
   staffMembers: WardStaffMember[];
+  annualPlan?: AnnualPlanByYear;
 }
 
 export interface WardStoreData {
