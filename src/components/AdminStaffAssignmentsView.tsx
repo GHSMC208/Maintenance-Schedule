@@ -238,6 +238,23 @@ export function AdminStaffAssignmentsView({
     });
   };
 
+  const handleSelectAllDraftStaff = () => {
+    setDraftCellStaffIds((prev) => {
+      const merged = [...prev];
+      for (const member of activeStaffMembers) {
+        if (merged.length >= MAX_STAFF_PER_TASK) break;
+        if (!merged.includes(member.id)) {
+          merged.push(member.id);
+        }
+      }
+      return merged;
+    });
+  };
+
+  const handleClearAllDraftStaff = () => {
+    setDraftCellStaffIds([]);
+  };
+
   const handleSaveCell = () => {
     if (!editingCell) return;
     onSetAnnualTaskStaff(selectedYear, editingCell.month, editingCell.moduleKey, draftCellStaffIds);
@@ -1043,12 +1060,12 @@ export function AdminStaffAssignmentsView({
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-slate-600 font-medium">
                   Select <strong>1–{MAX_STAFF_PER_TASK} staff</strong> allowed to edit this month:
                 </span>
                 <span
-                  className={`font-mono tabular-nums font-semibold px-2 py-0.5 rounded ${
+                  className={`font-mono tabular-nums font-semibold px-2 py-0.5 rounded shrink-0 ${
                     draftCellStaffIds.length === 0
                       ? 'bg-amber-100 text-amber-800'
                       : 'bg-emerald-100 text-emerald-800'
@@ -1057,6 +1074,40 @@ export function AdminStaffAssignmentsView({
                   {draftCellStaffIds.length} / {MAX_STAFF_PER_TASK}
                 </span>
               </div>
+
+              {activeStaffMembers.length > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    Quick selection
+                    {activeStaffMembers.length > MAX_STAFF_PER_TASK
+                      ? ` (max ${MAX_STAFF_PER_TASK})`
+                      : ''}
+                  </span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllDraftStaff}
+                      disabled={
+                        draftCellStaffIds.length >=
+                        Math.min(activeStaffMembers.length, MAX_STAFF_PER_TASK)
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3 h-3" />
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearAllDraftStaff}
+                      disabled={draftCellStaffIds.length === 0}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {draftCellStaffIds.length === 0 && (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2">
