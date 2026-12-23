@@ -57,7 +57,6 @@ export function OverviewScheduleView({
   onDeleteTask,
   onNavigate,
 }: OverviewScheduleViewProps) {
-  const canEdit = permission === 'edit' || permission === 'full';
   const canFull = permission === 'full';
   const today = getTodayIso();
   const [freqFilter, setFreqFilter] = useState<'all' | 'weekly' | 'monthly' | 'attention'>('all');
@@ -108,6 +107,7 @@ export function OverviewScheduleView({
   }, [tasks, freqFilter, unitFilter, search, today]);
 
   const openCompleteModal = (task: ScheduleTask) => {
+    if (!canFull) return;
     setCompletingTask(task);
     setInspectorName(defaultInspector);
     setCompletionNotes(task.notes);
@@ -116,14 +116,14 @@ export function OverviewScheduleView({
 
   const handleConfirmComplete = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!completingTask) return;
+    if (!canFull || !completingTask) return;
     onCompleteTask(completingTask.id, inspectorName.trim() || defaultInspector, outcomeChoice, completionNotes);
     setCompletingTask(null);
   };
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!canFull || !newTitle.trim()) return;
     onAddTask({
       title: newTitle.trim(),
       category: newCategory,
@@ -372,7 +372,7 @@ export function OverviewScheduleView({
                   <th className="py-2.5 px-3">Next Due</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Last Completed</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                  {canFull && <th className="py-2.5 px-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
@@ -464,32 +464,26 @@ export function OverviewScheduleView({
                         )}
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <div className="inline-flex items-center gap-2">
-                          {canEdit ? (
-                            <>
+                      {canFull && (
+                        <td className="py-3 px-4 whitespace-nowrap text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openCompleteModal(task)}
+                              className="px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded transition-colors cursor-pointer"
+                            >
+                              Log Check
+                            </button>
+                            {task.status === 'completed' && (
                               <button
                                 type="button"
-                                onClick={() => openCompleteModal(task)}
-                                className="px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded transition-colors cursor-pointer"
+                                onClick={() => onReopenTask(task.id)}
+                                title="Reopen as pending"
+                                className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
                               >
-                                Log Check
+                                <RotateCcw className="w-3.5 h-3.5" />
                               </button>
-                              {task.status === 'completed' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onReopenTask(task.id)}
-                                  title="Reopen as pending"
-                                  className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">View only</span>
-                          )}
-                          {canFull && (
+                            )}
                             <button
                               type="button"
                               onClick={() => onDeleteTask(task.id)}
@@ -498,9 +492,9 @@ export function OverviewScheduleView({
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                        </div>
-                      </td>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

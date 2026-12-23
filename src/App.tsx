@@ -199,6 +199,7 @@ export default function App() {
   const getTaskPermission = (taskKey: string): PermissionLevel => {
     if (isAdmin) return 'full';
     if (!activeStaff) return 'view';
+    if (taskKey === 'schedule') return 'view';
     if (taskKey === 'environmental') {
       const assigned = getCurrentMonthAssignedIds('environmental');
       return assigned.includes(activeStaff.id) ? 'edit' : 'view';
