@@ -24,8 +24,6 @@ import type {
   CadDrugRow,
   CrashCartChecklist,
   InventoryItem,
-  MonthlyStoreChecklistForm,
-  MonthlyStoreRow,
   PharmacyFormsState,
   PharmacyRequestForm,
   PharmacyRequestItemRow,
@@ -39,8 +37,6 @@ import type { PermissionLevel } from '../types/auth';
 import {
   CAD_ROWS_PER_PAGE,
   CadPrintPage,
-  MONTHLY_STORE_ROWS_PER_PAGE,
-  MonthlyStorePrintPage,
   PharmacyRequestPrintPage,
   REQUEST_ROWS_PER_PAGE,
   WEEKLY_ROWS_PER_PAGE,
@@ -48,7 +44,7 @@ import {
 } from './PharmacyFormsPrintView';
 import { ReadOnlyBanner, ReadOnlySurface } from './ReadOnlyBanner';
 
-type ActivePharmacyFormId = 'cad' | WeeklyStockFormId | 'monthly-store' | 'request-form';
+type ActivePharmacyFormId = 'cad' | WeeklyStockFormId | 'request-form';
 
 interface PharmacyFormsViewProps {
   forms: PharmacyFormsState;
@@ -62,7 +58,6 @@ interface PharmacyFormsViewProps {
     formId: WeeklyStockFormId,
     patch: Partial<WeeklyStockChecklistForm>
   ) => void;
-  onUpdateMonthlyStore: (patch: Partial<MonthlyStoreChecklistForm>) => void;
   onUpdateRequestForm: (patch: Partial<PharmacyRequestForm>) => void;
   onAddRequestCatalogItem: (
     item: Omit<PharmacyCatalogItem, 'id' | 'isCustom'>
@@ -78,7 +73,6 @@ const FORM_TABS: { id: ActivePharmacyFormId; label: string; orientation: 'Landsc
   { id: 'near-expiry', label: 'Near Expiry', orientation: 'Landscape', code: 'GH/NUR/2025-18' },
   { id: 'refrigerator', label: 'Refrigerator Stock', orientation: 'Landscape', code: 'GH/NUR/2025-17' },
   { id: 'stock-meds', label: 'Medication Stock', orientation: 'Landscape', code: 'GH/NUR/2025-18' },
-  { id: 'monthly-store', label: 'Monthly Store', orientation: 'Portrait', code: 'GH/NUR/2025-19' },
   {
     id: 'request-form',
     label: 'Pharmacy Request Form',
@@ -96,7 +90,6 @@ export function PharmacyFormsView({
   permission = 'full',
   onUpdateCad,
   onUpdateWeeklyForm,
-  onUpdateMonthlyStore,
   onUpdateRequestForm,
   onAddRequestCatalogItem,
   onDeleteRequestCatalogItem,
@@ -143,15 +136,6 @@ export function PharmacyFormsView({
     checks: Array.from({ length: 5 }, () => ({ qty: '', expDate: '' })),
   });
 
-  const makeBlankMonthlyStoreRow = (offset = 0): MonthlyStoreRow => ({
-    id: `ms-r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${offset}`,
-    stockNo: '',
-    description: '',
-    qtyAvailable: '',
-    expiryDate1: '',
-    expiryDate2: '',
-  });
-
   const makeBlankRequestRow = (offset = 0): PharmacyRequestItemRow => ({
     id: `req-r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${offset}`,
     itemCode: '',
@@ -167,12 +151,6 @@ export function PharmacyFormsView({
     if (activeForm === 'cad') {
       const additions = Array.from({ length: count }, (_, idx) => makeBlankCadRow(idx));
       onUpdateCad({ rows: [...forms.cad.rows, ...additions] });
-      return;
-    }
-
-    if (activeForm === 'monthly-store') {
-      const additions = Array.from({ length: count }, (_, idx) => makeBlankMonthlyStoreRow(idx));
-      onUpdateMonthlyStore({ rows: [...forms.monthlyStore.rows, ...additions] });
       return;
     }
 
@@ -244,34 +222,6 @@ export function PharmacyFormsView({
         requestDate: rf.requestDate || slashToday,
         requesterLocation: rf.requesterLocation || wardName,
         requesterName: rf.requesterName || defaultInspector,
-        rows: nextRows,
-      });
-      return;
-    }
-
-    if (activeForm === 'monthly-store') {
-      const storeItems = inventory.filter((i) => i.categoryId === 'store');
-      const targetLen = Math.max(forms.monthlyStore.rows.length, storeItems.length);
-      const nextRows: MonthlyStoreRow[] = Array.from({ length: targetLen }, (_, idx) => {
-        const base = forms.monthlyStore.rows[idx] ?? makeBlankMonthlyStoreRow(idx);
-        const src = storeItems[idx];
-        if (!src) return base;
-        const expStr = src.expiryDate
-          ? src.expiryDate.split('-').reverse().join('/')
-          : '';
-        return {
-          ...base,
-          stockNo: src.batchOrSerial || `${idx + 1}`,
-          description: src.name,
-          qtyAvailable: `${src.quantity} ${src.unitOfMeasure}`,
-          expiryDate1: expStr,
-        };
-      });
-      onUpdateMonthlyStore({
-        ward: forms.monthlyStore.ward || wardName,
-        monthYear: forms.monthlyStore.monthYear || monthStr,
-        staffName: forms.monthlyStore.staffName || defaultInspector,
-        date: forms.monthlyStore.date || slashToday,
         rows: nextRows,
       });
       return;
@@ -426,8 +376,6 @@ export function PharmacyFormsView({
     const fresh = createInitialPharmacyForms();
     if (activeForm === 'cad') {
       onUpdateCad(fresh.cad);
-    } else if (activeForm === 'monthly-store') {
-      onUpdateMonthlyStore(fresh.monthlyStore);
     } else if (activeForm === 'request-form') {
       onUpdateRequestForm(fresh.requestForm);
     } else {
@@ -440,7 +388,7 @@ export function PharmacyFormsView({
 
   return (
     <div className="space-y-5">
-      <ReadOnlyBanner permission={permission} sectionLabel="Pharmacy & Store Forms" />
+      <ReadOnlyBanner permission={permission} sectionLabel="Pharmacy Forms" />
       {/* Dynamic @page orientation override so Landscape forms print Landscape and Portrait forms print Portrait */}
       <style>{`@media print { @page { size: ${isLandscape ? 'A4 landscape' : 'A4 portrait'}; margin: 6mm 7mm; } }`}</style>
 
@@ -595,15 +543,6 @@ export function PharmacyFormsView({
               />
             )}
 
-            {activeForm === 'monthly-store' && (
-              <MonthlyStoreEditor
-                form={forms.monthlyStore}
-                onChange={onUpdateMonthlyStore}
-                onAddRows={canFull ? handleAddRowsToActiveForm : () => {}}
-                today={today}
-              />
-            )}
-
             {activeForm === 'request-form' && (
               <PharmacyRequestEditor
                 form={forms.requestForm}
@@ -616,16 +555,14 @@ export function PharmacyFormsView({
               />
             )}
 
-            {activeForm !== 'cad' &&
-              activeForm !== 'monthly-store' &&
-              activeForm !== 'request-form' && (
-                <WeeklyStockEditor
-                  form={forms.weeklyForms[activeForm]}
-                  onChange={(patch) => onUpdateWeeklyForm(activeForm, patch)}
-                  onAddRows={canFull ? handleAddRowsToActiveForm : () => {}}
-                  today={today}
-                />
-              )}
+            {activeForm !== 'cad' && activeForm !== 'request-form' && (
+              <WeeklyStockEditor
+                form={forms.weeklyForms[activeForm]}
+                onChange={(patch) => onUpdateWeeklyForm(activeForm, patch)}
+                onAddRows={canFull ? handleAddRowsToActiveForm : () => {}}
+                today={today}
+              />
+            )}
           </div>
         </ReadOnlySurface>
       )}
@@ -635,13 +572,10 @@ export function PharmacyFormsView({
         className={`${viewMode === 'print-preview' ? 'block overflow-x-auto pb-4' : 'hidden print-only-block'}`}
       >
         {activeForm === 'cad' && <CadPrintPage form={forms.cad} />}
-        {activeForm === 'monthly-store' && <MonthlyStorePrintPage form={forms.monthlyStore} />}
         {activeForm === 'request-form' && <PharmacyRequestPrintPage form={forms.requestForm} />}
-        {activeForm !== 'cad' &&
-          activeForm !== 'monthly-store' &&
-          activeForm !== 'request-form' && (
-            <WeeklyStockPrintPage form={forms.weeklyForms[activeForm]} />
-          )}
+        {activeForm !== 'cad' && activeForm !== 'request-form' && (
+          <WeeklyStockPrintPage form={forms.weeklyForms[activeForm]} />
+        )}
       </div>
     </div>
   );
@@ -1129,193 +1063,6 @@ function WeeklyStockEditor({
         orientationLabel="A4 Landscape"
         onAddRows={onAddRows}
       />
-    </div>
-  );
-}
-
-/* ---------- MONTHLY STORE CHECKLIST INTERACTIVE EDITOR ---------- */
-function MonthlyStoreEditor({
-  form,
-  onChange,
-  onAddRows,
-  today,
-}: {
-  form: MonthlyStoreChecklistForm;
-  onChange: (patch: Partial<MonthlyStoreChecklistForm>) => void;
-  onAddRows: (count: number) => void;
-  today: string;
-}) {
-  const pageCount = Math.max(1, Math.ceil(form.rows.length / MONTHLY_STORE_ROWS_PER_PAGE));
-
-  const updateRow = (
-    rIdx: number,
-    field: 'stockNo' | 'description' | 'qtyAvailable' | 'expiryDate1' | 'expiryDate2',
-    val: string
-  ) => {
-    const next = form.rows.map((r, i) => (i === rIdx ? { ...r, [field]: val } : r));
-    onChange({ rows: next });
-  };
-
-  const removeRow = (rIdx: number) => {
-    if (form.rows.length <= 1) return;
-    onChange({ rows: form.rows.filter((_, idx) => idx !== rIdx) });
-  };
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Ward</label>
-          <input
-            type="text"
-            value={form.ward}
-            onChange={(e) => onChange({ ward: e.target.value })}
-            placeholder="e.g., CCU & SD Ward"
-            className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Month &amp; Year
-          </label>
-          <input
-            type="text"
-            value={form.monthYear}
-            onChange={(e) => onChange({ monthYear: e.target.value })}
-            placeholder="e.g., November 2026"
-            className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
-          />
-        </div>
-      </div>
-
-      <div className="overflow-x-auto border border-slate-200 rounded-md">
-        <table className="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-700">
-              <th className="p-2 border-r border-slate-200 w-28">Stock No.</th>
-              <th className="p-2 border-r border-slate-200 min-w-[240px]">Item description</th>
-              <th className="p-2 border-r border-slate-200 w-36">Quantity available</th>
-              <th className="p-2 border-r border-slate-200 w-36">Expiry Date 1</th>
-              <th className="p-2 border-r border-slate-200 w-36">Expiry Date 2</th>
-              <th className="p-2 w-10 text-center">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {form.rows.map((row, rIdx) => {
-              const sev1 = getCrashCartSlotExpirySeverity(row.expiryDate1, today);
-              const sev2 = getCrashCartSlotExpirySeverity(row.expiryDate2, today);
-              const cls = (sev: string) =>
-                sev === 'expired'
-                  ? 'bg-rose-100 border-rose-400 text-rose-900 font-semibold'
-                  : sev === 'near-3m'
-                    ? 'bg-amber-100 border-amber-400 text-amber-950 font-semibold'
-                    : 'bg-white border-slate-200';
-
-              return (
-                <tr key={row.id} className="hover:bg-slate-50/70">
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.stockNo}
-                      onChange={(e) => updateRow(rIdx, 'stockNo', e.target.value)}
-                      placeholder="Stock #"
-                      className="w-full px-2 py-1 text-xs font-mono border border-transparent hover:border-slate-200 focus:border-teal-700 rounded focus:outline-none"
-                    />
-                  </td>
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.description}
-                      onChange={(e) => updateRow(rIdx, 'description', e.target.value)}
-                      placeholder="Store item description..."
-                      className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-200 focus:border-teal-700 rounded focus:outline-none"
-                    />
-                  </td>
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.qtyAvailable}
-                      onChange={(e) => updateRow(rIdx, 'qtyAvailable', e.target.value)}
-                      placeholder="Qty"
-                      className="w-full px-2 py-1 text-xs font-mono text-center border border-transparent hover:border-slate-200 focus:border-teal-700 rounded focus:outline-none"
-                    />
-                  </td>
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.expiryDate1}
-                      onChange={(e) => updateRow(rIdx, 'expiryDate1', e.target.value)}
-                      placeholder="DD/MM/YYYY"
-                      className={`w-full px-2 py-1 text-xs font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${cls(sev1)}`}
-                    />
-                  </td>
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.expiryDate2}
-                      onChange={(e) => updateRow(rIdx, 'expiryDate2', e.target.value)}
-                      placeholder="DD/MM/YYYY"
-                      className={`w-full px-2 py-1 text-xs font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${cls(sev2)}`}
-                    />
-                  </td>
-                  <td className="p-1 text-center">
-                    <button
-                      type="button"
-                      onClick={() => removeRow(rIdx)}
-                      disabled={form.rows.length <= 1}
-                      title="Remove item row"
-                      className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:pointer-events-none rounded cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <FormRowControls
-        rowCount={form.rows.length}
-        pageCount={pageCount}
-        orientationLabel="A4 Portrait"
-        onAddRows={onAddRows}
-      />
-
-      {/* Sign-off Fields */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl pt-1">
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Staff name</label>
-          <input
-            type="text"
-            value={form.staffName}
-            onChange={(e) => onChange({ staffName: e.target.value })}
-            className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Signature</label>
-          <input
-            type="text"
-            value={form.signature}
-            onChange={(e) => onChange({ signature: e.target.value })}
-            className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
-          <input
-            type="text"
-            value={form.date}
-            onChange={(e) => onChange({ date: e.target.value })}
-            placeholder="DD/MM/YYYY"
-            className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-md"
-          />
-        </div>
-      </div>
     </div>
   );
 }

@@ -98,7 +98,6 @@ export default function App() {
     addCrashCart,
     updateCadForm,
     updateWeeklyStockForm,
-    updateMonthlyStoreForm,
     updatePharmacyRequestForm,
     addCustomRequestCatalogItem,
     deleteCustomRequestCatalogItem,
@@ -313,7 +312,7 @@ export default function App() {
     if (effectiveActiveNav === 'admin-staff') return 'Admin & Staff Assignments';
     if (effectiveActiveNav === 'schedule') return 'Weekly & Monthly Schedule';
     if (effectiveActiveNav === 'crash-cart') return 'Crash Cart Weekly Check (Appendix 2)';
-    if (effectiveActiveNav === 'pharmacy-forms') return 'Pharmacy & Store Printable Forms';
+    if (effectiveActiveNav === 'pharmacy-forms') return 'Pharmacy Printable Forms';
     if (effectiveActiveNav === 'environmental') return 'Environmental Round & Fire Safety';
     if (effectiveActiveNav === 'oxygen') return 'Weekly Oxygen Cylinders Tool';
     if (effectiveActiveNav === 'maintenance') return 'Maintenance Follow-Up';
@@ -720,7 +719,6 @@ export default function App() {
                 permission={getTaskPermission('pharmacy-forms')}
                 onUpdateCad={updateCadForm}
                 onUpdateWeeklyForm={updateWeeklyStockForm}
-                onUpdateMonthlyStore={updateMonthlyStoreForm}
                 onUpdateRequestForm={updatePharmacyRequestForm}
                 onAddRequestCatalogItem={addCustomRequestCatalogItem}
                 onDeleteRequestCatalogItem={deleteCustomRequestCatalogItem}
