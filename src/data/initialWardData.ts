@@ -392,7 +392,7 @@ export function createInitialAccessControl(): WardAccessControlState {
     adminUsername: 'admin@hospitals.gov.bh',
     adminPassword: 'admin123',
     adminDisplayName: 'Ward Admin',
-    activeProfileId: 'staff-sara',
+    activeProfileId: '',
     staffMembers,
     annualPlan,
   };

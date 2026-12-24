@@ -186,7 +186,7 @@ function hydrateStoreRooms(raw?: StoreRoomList[]): StoreRoomList[] {
 
 function hydrateAccessControl(
   raw?: WardAccessControlState,
-  forceAdminSignedOut = false
+  forceSignedOut = false
 ): WardAccessControlState {
   const defaults = createInitialAccessControl();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -220,16 +220,16 @@ function hydrateAccessControl(
         })
     : defaults.staffMembers;
 
-  const fallbackStaffId = staffMembers.find((s) => s.status === 'active')?.id || '';
   const isStaffActive = staffMembers.some(
     (s) => s.id === raw.activeProfileId && s.status === 'active'
   );
-  const resolvedProfileId =
-    !forceAdminSignedOut && raw.activeProfileId === 'admin'
+  const resolvedProfileId = forceSignedOut
+    ? ''
+    : raw.activeProfileId === 'admin'
       ? 'admin'
       : isStaffActive
         ? raw.activeProfileId
-        : fallbackStaffId;
+        : '';
 
   const validStaffIds = new Set(staffMembers.map((s) => s.id));
   const currentYear = Number(getTodayIso().slice(0, 4)) || new Date().getFullYear();
@@ -871,10 +871,8 @@ export function useWardStore() {
       const persistedAccess = data.accessControl
         ? {
             ...data.accessControl,
-            activeProfileId:
-              data.accessControl.activeProfileId === 'admin'
-                ? data.accessControl.staffMembers.find((s) => s.status === 'active')?.id || ''
-                : data.accessControl.activeProfileId,
+            // Never persist any signed-in user session across window close/reopen
+            activeProfileId: '',
           }
         : undefined;
       localStorage.setItem(
@@ -885,6 +883,38 @@ export function useWardStore() {
       // Ignore storage quota errors cleanly
     }
   }, [data]);
+
+  // Safety net: ensure any active user session is cleared when the app window closes
+  useEffect(() => {
+    const handleWindowClose = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as WardStoreData;
+          if (parsed?.accessControl && parsed.accessControl.activeProfileId !== '') {
+            localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({
+                ...parsed,
+                accessControl: {
+                  ...parsed.accessControl,
+                  activeProfileId: '',
+                },
+              })
+            );
+          }
+        }
+      } catch {
+        // Ignore storage errors during unload
+      }
+    };
+    window.addEventListener('pagehide', handleWindowClose);
+    window.addEventListener('beforeunload', handleWindowClose);
+    return () => {
+      window.removeEventListener('pagehide', handleWindowClose);
+      window.removeEventListener('beforeunload', handleWindowClose);
+    };
+  }, []);
 
   const setDefaultInspector = (name: string) => {
     setData((prev) => ({ ...prev, defaultInspector: name }));
@@ -2244,14 +2274,14 @@ export function useWardStore() {
         };
       });
       const activeStillValid =
+        current.activeProfileId === '' ||
         current.activeProfileId === 'admin' ||
         updatedStaff.some((s) => s.id === current.activeProfileId && s.status === 'active');
-      const fallbackStaffId = updatedStaff.find((s) => s.status === 'active')?.id || '';
       return {
         ...prev,
         accessControl: {
           ...current,
-          activeProfileId: activeStillValid ? current.activeProfileId : fallbackStaffId,
+          activeProfileId: activeStillValid ? current.activeProfileId : '',
           staffMembers: updatedStaff,
         },
       };
@@ -2262,7 +2292,6 @@ export function useWardStore() {
     setData((prev) => {
       const current = hydrateAccessControl(prev.accessControl);
       const remainingStaff = current.staffMembers.filter((s) => s.id !== staffId);
-      const fallbackStaffId = remainingStaff.find((s) => s.status === 'active')?.id || '';
       const cleanedAnnualPlan: AnnualPlanByYear = {};
       if (current.annualPlan) {
         for (const [yrStr, yrObj] of Object.entries(current.annualPlan)) {
@@ -2283,7 +2312,7 @@ export function useWardStore() {
         accessControl: {
           ...current,
           activeProfileId:
-            current.activeProfileId === staffId ? fallbackStaffId : current.activeProfileId,
+            current.activeProfileId === staffId ? '' : current.activeProfileId,
           staffMembers: remainingStaff,
           annualPlan: cleanedAnnualPlan,
         },
