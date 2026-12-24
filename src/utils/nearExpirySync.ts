@@ -94,11 +94,12 @@ export function collectNearExpiryCandidates(
     }
   }
 
-  // 3. Highlighted near-expiry Weekly Stock Pharmacy Forms (High-Alert, Refrigerator, Med Stock)
+  // 3. Highlighted near-expiry Weekly Stock Pharmacy Forms (High-Alert, Refrigerator, Med Stock, IV Fluids & Lotions)
   const weeklySources: { id: Exclude<WeeklyStockFormId, 'near-expiry'>; tag: string }[] = [
     { id: 'high-alert', tag: 'High-Alert' },
     { id: 'refrigerator', tag: 'Refrigerator' },
     { id: 'stock-meds', tag: 'Med Stock' },
+    { id: 'iv-fluids-lotions', tag: 'IV Fluids & Lotions' },
   ];
 
   for (const src of weeklySources) {

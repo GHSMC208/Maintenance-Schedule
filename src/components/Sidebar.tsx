@@ -125,7 +125,7 @@ export function Sidebar({
       label: 'Pharmacy Forms',
       icon: ClipboardList,
       theme: MODULE_THEMES.indigo,
-      count: 6,
+      count: 7,
       countTone: 'text-indigo-700',
     },
     {

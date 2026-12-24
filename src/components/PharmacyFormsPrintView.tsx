@@ -234,7 +234,7 @@ export function WeeklyStockPrintPage({ form }: { form: WeeklyStockChecklistForm 
                     rowSpan={2}
                     className="border border-black px-2 py-1 text-center font-bold min-w-[190px]"
                   >
-                    Medication Name
+                    {form.id === 'iv-fluids-lotions' ? 'IV Fluid / Lotion Name' : 'Medication Name'}
                   </th>
                   <th
                     rowSpan={2}

@@ -142,6 +142,11 @@ export function createInitialPharmacyForms(): PharmacyFormsState {
         'Medication Stock Checklist',
         'GH/NUR/2025-18'
       ),
+      'iv-fluids-lotions': createWeeklyStockForm(
+        'iv-fluids-lotions',
+        'IV Fluids & Lotions Checklist',
+        'GH/NUR/2025-18'
+      ),
     },
     monthlyStore: createInitialMonthlyStoreForm(),
     requestForm: createInitialPharmacyRequestForm(),

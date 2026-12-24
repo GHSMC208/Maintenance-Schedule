@@ -316,7 +316,12 @@ export interface CadChecklistForm {
   previousShiftTl: string[]; // length 21
 }
 
-export type WeeklyStockFormId = 'high-alert' | 'near-expiry' | 'refrigerator' | 'stock-meds';
+export type WeeklyStockFormId =
+  | 'high-alert'
+  | 'near-expiry'
+  | 'refrigerator'
+  | 'stock-meds'
+  | 'iv-fluids-lotions';
 
 export interface WeeklyStockRow {
   id: string;

@@ -74,6 +74,12 @@ const FORM_TABS: { id: ActivePharmacyFormId; label: string; orientation: 'Landsc
   { id: 'refrigerator', label: 'Refrigerator Stock', orientation: 'Landscape', code: 'GH/NUR/2025-17' },
   { id: 'stock-meds', label: 'Medication Stock', orientation: 'Landscape', code: 'GH/NUR/2025-18' },
   {
+    id: 'iv-fluids-lotions',
+    label: 'IV Fluids & Lotions',
+    orientation: 'Landscape',
+    code: 'GH/NUR/2025-18',
+  },
+  {
     id: 'request-form',
     label: 'Pharmacy Request Form',
     orientation: 'Landscape',
@@ -287,6 +293,27 @@ export function PharmacyFormsView({
           it.locationDetail.toLowerCase().includes('fridge') ||
           it.categoryId === 'prep-room'
       );
+    } else if (activeForm === 'iv-fluids-lotions') {
+      sourceItems = inventory.filter((it) => {
+        if (it.categoryId === 'iv-meds' && (it.medGroup || inferIvMedsGroup(it)) === 'iv-fluids') {
+          return true;
+        }
+        const hay = `${it.name} ${it.notes}`.toLowerCase();
+        return (
+          hay.includes('lotion') ||
+          hay.includes('chlorhexidine') ||
+          hay.includes('povidone') ||
+          hay.includes('betadine') ||
+          hay.includes('alcohol') ||
+          hay.includes('sterile water') ||
+          hay.includes('irrigation') ||
+          hay.includes('gel') ||
+          hay.includes('cream') ||
+          hay.includes('ointment') ||
+          hay.includes('antiseptic') ||
+          hay.includes('solution')
+        );
+      });
     } else {
       sourceItems = inventory.filter((it) => it.categoryId === 'iv-meds');
     }
@@ -916,7 +943,7 @@ function WeeklyStockEditor({
                 SL No.
               </th>
               <th rowSpan={2} className="p-2 border-r border-slate-200 min-w-[200px]">
-                Medication Name
+                {form.id === 'iv-fluids-lotions' ? 'IV Fluid / Lotion Name' : 'Medication Name'}
               </th>
               <th rowSpan={2} className="p-2 border-r border-slate-200 w-24 text-center">
                 Ward Qty
@@ -975,7 +1002,11 @@ function WeeklyStockEditor({
                     type="text"
                     value={row.medicationName}
                     onChange={(e) => updateRowBase(rIdx, 'medicationName', e.target.value)}
-                    placeholder="Medication name..."
+                    placeholder={
+                      form.id === 'iv-fluids-lotions'
+                        ? 'IV fluid or lotion name...'
+                        : 'Medication name...'
+                    }
                     className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-200 focus:border-teal-700 rounded focus:outline-none"
                   />
                 </td>
