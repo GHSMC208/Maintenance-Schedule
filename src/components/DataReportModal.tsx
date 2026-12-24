@@ -1,5 +1,5 @@
 import { Download, Lock, Printer, RotateCcw, Upload, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CategoryMeta, WardStoreData } from '../types/ward';
 import {
   downloadTextFile,
@@ -42,6 +42,15 @@ export function DataReportModal({
   const [inspectorInput, setInspectorInput] = useState(data.defaultInspector);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setWardNameInput(data.wardName);
+      setInspectorInput(data.defaultInspector);
+      setFeedback(null);
+      setConfirmReset(false);
+    }
+  }, [open, data.wardName, data.defaultInspector]);
 
   if (!open) return null;
 

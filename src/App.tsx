@@ -143,6 +143,7 @@ export default function App() {
     importBackupData,
     markBackupDone,
     resetToInitialData,
+    syncFromStorage,
   } = useWardStore();
 
   const today = getTodayIso();
@@ -389,6 +390,7 @@ export default function App() {
   };
 
   const openProfileSwitcher = () => {
+    syncFromStorage();
     setLoginUsername('');
     setLoginPassword('');
     setShowLoginPassword(false);
@@ -438,9 +440,14 @@ export default function App() {
       return;
     }
 
-    const expectedAdminUser = ensureHospitalAccountEmail(accessControl.adminUsername, 'admin');
+    const latestAccessControl = syncFromStorage().accessControl || createInitialAccessControl();
+
+    const expectedAdminUser = ensureHospitalAccountEmail(
+      latestAccessControl.adminUsername,
+      'admin'
+    );
     if (enteredUser === expectedAdminUser) {
-      if (enteredPassword === accessControl.adminPassword) {
+      if (enteredPassword === latestAccessControl.adminPassword) {
         switchActiveProfile('admin');
         setActiveNav('schedule');
         setLoginUsername('');
@@ -456,7 +463,7 @@ export default function App() {
       return;
     }
 
-    const matchedStaff = accessControl.staffMembers.find(
+    const matchedStaff = latestAccessControl.staffMembers.find(
       (member) =>
         ensureHospitalAccountEmail(
           member.email || '',
@@ -497,10 +504,15 @@ export default function App() {
     setAccountPwdError('');
     setAccountPwdSaved(false);
 
+    const latestAccessControl = syncFromStorage().accessControl || createInitialAccessControl();
+    const latestStaff = activeStaff
+      ? latestAccessControl.staffMembers.find((s) => s.id === activeStaff.id) || activeStaff
+      : null;
+
     const expectedCurrentPassword = isAdmin
-      ? accessControl.adminPassword
-      : activeStaff?.password && isValidAccountPassword(activeStaff.password)
-        ? activeStaff.password
+      ? latestAccessControl.adminPassword
+      : latestStaff?.password && isValidAccountPassword(latestStaff.password)
+        ? latestStaff.password
         : DEFAULT_STAFF_PASSWORD;
 
     if (currentAccountPassword !== expectedCurrentPassword) {

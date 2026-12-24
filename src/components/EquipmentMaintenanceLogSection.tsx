@@ -103,6 +103,12 @@ export function EquipmentMaintenanceLogSection({
     'Under Maintenance'
   );
 
+  useEffect(() => {
+    if (!modalOpen) {
+      setFormReportedBy(defaultInspector);
+    }
+  }, [defaultInspector, modalOpen]);
+
   // Open pre-filled modal when user clicks "Log Repair" on a specific row in Tables 1–9
   useEffect(() => {
     if (!preselectedItemForNewLog) return;

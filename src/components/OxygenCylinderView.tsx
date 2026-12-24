@@ -14,7 +14,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   createInitialCylinderSchedule,
   formatDdMmYy,
@@ -127,6 +127,12 @@ export function OxygenCylinderView({
   const [securedOk, setSecuredOk] = useState(true);
   const [inspector, setInspector] = useState(defaultInspector);
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (!checkingCylinder) {
+      setInspector(defaultInspector);
+    }
+  }, [defaultInspector, checkingCylinder]);
 
   // Add / Edit Cylinder Modal State
   const [showCylModal, setShowCylModal] = useState(false);

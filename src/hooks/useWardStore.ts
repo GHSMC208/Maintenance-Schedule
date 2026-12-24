@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createInitialBloodTrolleyItems,
   createInitialBloodTrolleySdItems,
@@ -796,100 +796,119 @@ function hydrateEnvironmentalRoundMeta(
   };
 }
 
+const SYNC_CHANNEL_NAME = 'wardcare_schedule_sync_v1';
+
+function hydrateParsedStore(
+  parsed: WardStoreData,
+  preserveActiveProfileId?: string
+): WardStoreData | null {
+  if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.inventory)) {
+    return null;
+  }
+  const initial = createInitialWardData();
+  const hydratedCrashCarts =
+    Array.isArray(parsed.crashCarts) && parsed.crashCarts.length > 0
+      ? parsed.crashCarts
+      : initial.crashCarts;
+  const baseForms = createInitialPharmacyForms();
+  const rawPharmacyForms = parsed.pharmacyForms
+    ? {
+        ...baseForms,
+        ...parsed.pharmacyForms,
+        weeklyForms: {
+          ...baseForms.weeklyForms,
+          ...(parsed.pharmacyForms.weeklyForms || {}),
+        },
+        requestForm: {
+          ...baseForms.requestForm,
+          ...(parsed.pharmacyForms.requestForm || {}),
+        },
+        customRequestCatalogItems: Array.isArray(
+          parsed.pharmacyForms.customRequestCatalogItems
+        )
+          ? parsed.pharmacyForms.customRequestCatalogItems
+          : [],
+      }
+    : initial.pharmacyForms;
+  const today = getTodayIso();
+  const hydratedForms = syncNearExpiryInPharmacyForms(rawPharmacyForms, hydratedCrashCarts);
+  const migratedInventory = migrateLegacyEquipmentInventory(
+    migrateLegacyBloodTrolleyInventory(
+      migrateLegacyPrepRoomInventory(
+        migrateLegacyProcedureTrolleyInventory(
+          migrateLegacyIvMedsInventory(
+            migrateLegacyStoreInventory(
+              migrateLegacyTransferBagInventory(parsed.inventory),
+              today
+            ),
+            hydratedForms,
+            today,
+            parsed.defaultInspector || initial.defaultInspector
+          ),
+          today
+        ),
+        today
+      ),
+      today
+    ),
+    today
+  );
+  const rawEqLogs = Array.isArray(parsed.equipmentMaintenanceLogs)
+    ? parsed.equipmentMaintenanceLogs
+    : createInitialEquipmentMaintenanceLogs(today);
+  const syncedEquip = syncMaintenanceTicketsFromEquipmentLogs(
+    rawEqLogs,
+    Array.isArray(parsed.maintenanceTickets)
+      ? parsed.maintenanceTickets
+      : initial.maintenanceTickets,
+    parsed.defaultInspector || initial.defaultInspector,
+    today
+  );
+  const rawAccessForHydration =
+    preserveActiveProfileId !== undefined && parsed.accessControl
+      ? {
+          ...parsed.accessControl,
+          activeProfileId: preserveActiveProfileId,
+        }
+      : parsed.accessControl;
+  const forceSignedOut = preserveActiveProfileId === undefined;
+  const hydratedBase: WardStoreData = {
+    ...initial,
+    ...parsed,
+    storeRooms: hydrateStoreRooms(parsed.storeRooms),
+    accessControl: hydrateAccessControl(rawAccessForHydration, forceSignedOut),
+    inventory: migratedInventory,
+    environmentalChecks: migrateLegacyEnvironmentalChecks(parsed.environmentalChecks, today),
+    environmentalRoundMeta: hydrateEnvironmentalRoundMeta(
+      parsed.environmentalRoundMeta,
+      today
+    ),
+    equipmentMaintenanceLogs: syncedEquip.equipmentLogs,
+    maintenanceTickets: syncedEquip.maintenanceTickets,
+    oxygenCylinders: migrateLegacyOxygenCylinders(parsed.oxygenCylinders, today),
+    cylinderSchedule: hydrateCylinderSchedule(parsed.cylinderSchedule, today),
+    crashCarts: hydratedCrashCarts,
+    pharmacyForms: hydratedForms,
+    transferBagMeta: {
+      ...createInitialTransferBagMeta(today),
+      ...(parsed.transferBagMeta || {}),
+    },
+    ivMedsAuditMeta: hydrateIvMedsAuditMeta(parsed.ivMedsAuditMeta, today),
+    sectionMeta: hydrateSectionMeta(parsed.sectionMeta, today),
+  };
+  return {
+    ...hydratedBase,
+    ...hydrateAndPruneHistory(hydratedBase, today),
+  };
+}
+
 function loadInitialStore(): WardStoreData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as WardStoreData;
-      if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.inventory)) {
-        const initial = createInitialWardData();
-        const hydratedCrashCarts =
-          Array.isArray(parsed.crashCarts) && parsed.crashCarts.length > 0
-            ? parsed.crashCarts
-            : initial.crashCarts;
-        const baseForms = createInitialPharmacyForms();
-        const rawPharmacyForms = parsed.pharmacyForms
-          ? {
-              ...baseForms,
-              ...parsed.pharmacyForms,
-              weeklyForms: {
-                ...baseForms.weeklyForms,
-                ...(parsed.pharmacyForms.weeklyForms || {}),
-              },
-              requestForm: {
-                ...baseForms.requestForm,
-                ...(parsed.pharmacyForms.requestForm || {}),
-              },
-              customRequestCatalogItems: Array.isArray(
-                parsed.pharmacyForms.customRequestCatalogItems
-              )
-                ? parsed.pharmacyForms.customRequestCatalogItems
-                : [],
-            }
-          : initial.pharmacyForms;
-        const today = getTodayIso();
-        const hydratedForms = syncNearExpiryInPharmacyForms(rawPharmacyForms, hydratedCrashCarts);
-        const migratedInventory = migrateLegacyEquipmentInventory(
-          migrateLegacyBloodTrolleyInventory(
-            migrateLegacyPrepRoomInventory(
-              migrateLegacyProcedureTrolleyInventory(
-                migrateLegacyIvMedsInventory(
-                  migrateLegacyStoreInventory(
-                    migrateLegacyTransferBagInventory(parsed.inventory),
-                    today
-                  ),
-                  hydratedForms,
-                  today,
-                  parsed.defaultInspector || initial.defaultInspector
-                ),
-                today
-              ),
-              today
-            ),
-            today
-          ),
-          today
-        );
-        const rawEqLogs = Array.isArray(parsed.equipmentMaintenanceLogs)
-          ? parsed.equipmentMaintenanceLogs
-          : createInitialEquipmentMaintenanceLogs(today);
-        const syncedEquip = syncMaintenanceTicketsFromEquipmentLogs(
-          rawEqLogs,
-          Array.isArray(parsed.maintenanceTickets)
-            ? parsed.maintenanceTickets
-            : initial.maintenanceTickets,
-          parsed.defaultInspector || initial.defaultInspector,
-          today
-        );
-        const hydratedBase: WardStoreData = {
-          ...initial,
-          ...parsed,
-          storeRooms: hydrateStoreRooms(parsed.storeRooms),
-          accessControl: hydrateAccessControl(parsed.accessControl, true),
-          inventory: migratedInventory,
-          environmentalChecks: migrateLegacyEnvironmentalChecks(parsed.environmentalChecks, today),
-          environmentalRoundMeta: hydrateEnvironmentalRoundMeta(
-            parsed.environmentalRoundMeta,
-            today
-          ),
-          equipmentMaintenanceLogs: syncedEquip.equipmentLogs,
-          maintenanceTickets: syncedEquip.maintenanceTickets,
-          oxygenCylinders: migrateLegacyOxygenCylinders(parsed.oxygenCylinders, today),
-          cylinderSchedule: hydrateCylinderSchedule(parsed.cylinderSchedule, today),
-          crashCarts: hydratedCrashCarts,
-          pharmacyForms: hydratedForms,
-          transferBagMeta: {
-            ...createInitialTransferBagMeta(today),
-            ...(parsed.transferBagMeta || {}),
-          },
-          ivMedsAuditMeta: hydrateIvMedsAuditMeta(parsed.ivMedsAuditMeta, today),
-          sectionMeta: hydrateSectionMeta(parsed.sectionMeta, today),
-        };
-        return {
-          ...hydratedBase,
-          ...hydrateAndPruneHistory(hydratedBase, today),
-        };
-      }
+      const hydrated = hydrateParsedStore(parsed);
+      if (hydrated) return hydrated;
     }
   } catch {
     // Fallback to initial seed data if localStorage is unavailable or malformed
@@ -909,58 +928,203 @@ function loadInitialStore(): WardStoreData {
   };
 }
 
+function serializeStoreForPersistence(store: WardStoreData): string {
+  const persistedAccess = store.accessControl
+    ? {
+        ...store.accessControl,
+        // Never persist any signed-in user session across window close/reopen
+        activeProfileId: '',
+      }
+    : undefined;
+  return JSON.stringify({ ...store, accessControl: persistedAccess });
+}
+
+function refreshCurrentMonthSnapshotIfNeeded(
+  prev: WardStoreData,
+  next: WardStoreData
+): WardStoreData {
+  const operationalChanged =
+    next.tasks !== prev.tasks ||
+    next.inventory !== prev.inventory ||
+    next.crashCarts !== prev.crashCarts ||
+    next.environmentalChecks !== prev.environmentalChecks ||
+    next.oxygenCylinders !== prev.oxygenCylinders ||
+    next.maintenanceTickets !== prev.maintenanceTickets ||
+    next.customCategories !== prev.customCategories ||
+    next.wardName !== prev.wardName;
+
+  if (!operationalChanged || next.monthlyHistory !== prev.monthlyHistory) {
+    return next;
+  }
+
+  const today = getTodayIso();
+  const currentMonthKey = getMonthKey(today);
+  const categories = [...CORE_CATEGORIES, ...(next.customCategories || [])];
+  const existingMonthly = Array.isArray(next.monthlyHistory) ? next.monthlyHistory : [];
+  const existingCurrent = existingMonthly.find((s) => s.monthKey === currentMonthKey);
+  const actor = existingCurrent?.savedBy || next.defaultInspector || 'Ward Admin';
+  const updatedCurrentSnap = buildMonthlySnapshot(
+    next,
+    categories,
+    currentMonthKey,
+    actor,
+    today,
+    existingCurrent ? existingCurrent.autoSaved !== false : true
+  );
+
+  return {
+    ...next,
+    monthlyHistory: [
+      updatedCurrentSnap,
+      ...existingMonthly.filter((s) => s.monthKey !== currentMonthKey),
+    ],
+  };
+}
+
 export function useWardStore() {
-  const [data, setData] = useState<WardStoreData>(loadInitialStore);
+  const [data, setRawData] = useState<WardStoreData>(loadInitialStore);
+  const dataRef = useRef<WardStoreData>(data);
+  dataRef.current = data;
+  const lastSerializedRef = useRef<string>('');
+  const tabIdRef = useRef<string>(
+    `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+  );
+  const channelRef = useRef<BroadcastChannel | null>(null);
 
-  useEffect(() => {
+  const persistStoreNow = useCallback((store: WardStoreData, broadcast = true) => {
     try {
-      const persistedAccess = data.accessControl
-        ? {
-            ...data.accessControl,
-            // Never persist any signed-in user session across window close/reopen
-            activeProfileId: '',
-          }
-        : undefined;
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ ...data, accessControl: persistedAccess })
-      );
-    } catch {
-      // Ignore storage quota errors cleanly
-    }
-  }, [data]);
-
-  // Safety net: ensure any active user session is cleared when the app window closes
-  useEffect(() => {
-    const handleWindowClose = () => {
+      const serialized = serializeStoreForPersistence(store);
+      if (serialized === lastSerializedRef.current) return;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as WardStoreData;
-          if (parsed?.accessControl && parsed.accessControl.activeProfileId !== '') {
-            localStorage.setItem(
-              STORAGE_KEY,
-              JSON.stringify({
-                ...parsed,
-                accessControl: {
-                  ...parsed.accessControl,
-                  activeProfileId: '',
-                },
-              })
-            );
-          }
-        }
+        localStorage.setItem(STORAGE_KEY, serialized);
+        lastSerializedRef.current = serialized;
       } catch {
-        // Ignore storage errors during unload
+        // Quota fallback: trim older activity log entries and retry so latest edits are never lost
+        const compacted: WardStoreData = {
+          ...store,
+          activityHistory: (store.activityHistory || []).slice(0, 120),
+          monthlyHistory: (store.monthlyHistory || []).map((snap, idx) =>
+            idx === 0
+              ? snap
+              : {
+                  ...snap,
+                  details: {
+                    ...snap.details,
+                    inventoryAlerts: snap.details.inventoryAlerts.slice(0, 80),
+                  },
+                }
+          ),
+        };
+        const compactSerialized = serializeStoreForPersistence(compacted);
+        localStorage.setItem(STORAGE_KEY, compactSerialized);
+        lastSerializedRef.current = compactSerialized;
+      }
+      if (broadcast && channelRef.current) {
+        try {
+          channelRef.current.postMessage({
+            type: 'store-updated',
+            tabId: tabIdRef.current,
+          });
+        } catch {
+          // Ignore channel postMessage errors
+        }
+      }
+    } catch {
+      // Ignore storage unavailability cleanly
+    }
+  }, []);
+
+  const syncFromStorage = useCallback((): WardStoreData => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw || raw === lastSerializedRef.current) return dataRef.current;
+      const parsed = JSON.parse(raw) as WardStoreData;
+      const currentProfileId = dataRef.current.accessControl?.activeProfileId || '';
+      const hydrated = hydrateParsedStore(parsed, currentProfileId);
+      if (!hydrated) return dataRef.current;
+      lastSerializedRef.current = raw;
+      dataRef.current = hydrated;
+      setRawData(hydrated);
+      return hydrated;
+    } catch {
+      // Ignore malformed external storage payloads
+      return dataRef.current;
+    }
+  }, []);
+
+  // Synchronous save-through setter: guarantees every change is saved immediately and history stays current
+  const setData = useCallback(
+    (updater: WardStoreData | ((prev: WardStoreData) => WardStoreData)) => {
+      const prev = dataRef.current;
+      const candidate =
+        typeof updater === 'function'
+          ? (updater as (p: WardStoreData) => WardStoreData)(prev)
+          : updater;
+      if (candidate === prev) return;
+      const finalized = refreshCurrentMonthSnapshotIfNeeded(prev, candidate);
+      dataRef.current = finalized;
+      persistStoreNow(finalized, true);
+      setRawData(finalized);
+    },
+    [persistStoreNow]
+  );
+
+  // Initial persistence on mount + live cross-tab / window-focus synchronization + unload flush
+  useEffect(() => {
+    persistStoreNow(dataRef.current, false);
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        channel.onmessage = (evt: MessageEvent) => {
+          if (evt.data?.type === 'store-updated' && evt.data?.tabId !== tabIdRef.current) {
+            syncFromStorage();
+          }
+        };
+        channelRef.current = channel;
+      } catch {
+        channelRef.current = null;
+      }
+    }
+
+    const handleStorage = (evt: StorageEvent) => {
+      if (evt.key === STORAGE_KEY || evt.key === null) {
+        syncFromStorage();
       }
     };
+
+    const handleFocus = () => {
+      syncFromStorage();
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromStorage();
+      }
+    };
+
+    const handleWindowClose = () => {
+      persistStoreNow(dataRef.current, false);
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('pagehide', handleWindowClose);
     window.addEventListener('beforeunload', handleWindowClose);
+
     return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('pagehide', handleWindowClose);
       window.removeEventListener('beforeunload', handleWindowClose);
+      if (channelRef.current) {
+        channelRef.current.close();
+        channelRef.current = null;
+      }
     };
-  }, []);
+  }, [persistStoreNow, syncFromStorage]);
 
   const setDefaultInspector = (name: string) => {
     setData((prev) => ({ ...prev, defaultInspector: name }));
@@ -1939,7 +2103,11 @@ export function useWardStore() {
           ? nextForms
           : syncNearExpiryInPharmacyForms(nextForms, prev.crashCarts);
       const nextInventory =
-        formId === 'high-alert' || formId === 'refrigerator' || formId === 'near-expiry'
+        formId === 'high-alert' ||
+        formId === 'refrigerator' ||
+        formId === 'near-expiry' ||
+        formId === 'iv-fluids-lotions' ||
+        formId === 'stock-meds'
           ? syncPharmacyFormItemsIntoIvMeds(
               prev.inventory,
               syncedForms,
@@ -2465,7 +2633,8 @@ export function useWardStore() {
       };
     }
 
-    const current = hydrateAccessControl(data.accessControl);
+    syncFromStorage();
+    const current = hydrateAccessControl(dataRef.current.accessControl);
     const adminEmail = ensureHospitalAccountEmail(current.adminUsername, 'admin');
     if (normalized === adminEmail) {
       return {
@@ -2825,7 +2994,18 @@ export function useWardStore() {
       ivMedsAuditMeta: hydrateIvMedsAuditMeta(imported.ivMedsAuditMeta, today),
       sectionMeta: hydrateSectionMeta(imported.sectionMeta, today),
       storeRooms: hydrateStoreRooms(imported.storeRooms),
-      accessControl: hydrateAccessControl(imported.accessControl, true),
+      accessControl: hydrateAccessControl(
+        imported.accessControl
+          ? {
+              ...imported.accessControl,
+              activeProfileId: dataRef.current.accessControl?.activeProfileId || '',
+            }
+          : {
+              ...createInitialAccessControl(),
+              activeProfileId: dataRef.current.accessControl?.activeProfileId || '',
+            },
+        false
+      ),
       lastBackupDate: today,
     };
     setData({
@@ -2999,11 +3179,19 @@ export function useWardStore() {
   };
 
   const resetToInitialData = () => {
-    setData(createInitialWardData());
+    const fresh = createInitialWardData();
+    const activeId = dataRef.current.accessControl?.activeProfileId === 'admin' ? 'admin' : '';
+    setData({
+      ...fresh,
+      accessControl: fresh.accessControl
+        ? { ...fresh.accessControl, activeProfileId: activeId }
+        : undefined,
+    });
   };
 
   return {
     data,
+    syncFromStorage,
     setDefaultInspector,
     setWardName,
     completeTaskAndAdvance,

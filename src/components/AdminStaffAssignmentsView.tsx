@@ -222,6 +222,12 @@ export function AdminStaffAssignmentsView({
   const [adminCredError, setAdminCredError] = useState('');
   const [credentialsSaved, setCredentialsSaved] = useState(false);
 
+  useEffect(() => {
+    setAdminDisplayName(accessControl.adminDisplayName);
+    setAdminUsernameLocal(extractHospitalLocalPart(accessControl.adminUsername));
+    setAdminPassword(accessControl.adminPassword);
+  }, [accessControl.adminDisplayName, accessControl.adminUsername, accessControl.adminPassword]);
+
   const activeStaffMembers = useMemo(
     () => accessControl.staffMembers.filter((s) => s.status === 'active'),
     [accessControl.staffMembers]

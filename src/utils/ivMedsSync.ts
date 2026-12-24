@@ -102,6 +102,32 @@ export function syncPharmacyFormItemsIntoIvMeds(
     });
   }
 
+  // 3b. IV Fluids & Lotions Checklist items
+  const ivFluidsForm = forms.weeklyForms['iv-fluids-lotions'];
+  if (ivFluidsForm) {
+    for (const row of ivFluidsForm.rows) {
+      const name = row.medicationName.trim();
+      if (!name) continue;
+      let latestQty: number | null = null;
+      let latestExp: string | null = null;
+      for (let i = row.checks.length - 1; i >= 0; i--) {
+        const chk = row.checks[i];
+        if (latestQty === null) latestQty = parseLeadingNum(chk.qty);
+        if (latestExp === null) latestExp = parseFirstIsoDate(chk.expDate);
+        if (latestQty !== null && latestExp !== null) break;
+      }
+      const par = parseLeadingNum(row.wardQuantity);
+      entries.push({
+        medGroup: 'iv-fluids',
+        name,
+        quantity: latestQty ?? par,
+        parLevel: par ?? latestQty,
+        expiryDate: latestExp,
+        locationDetail: ivFluidsForm.location.trim() || 'IV Fluids & Lotions Store',
+      });
+    }
+  }
+
   // 4. Near Expiry Checklist items (manual rows & non-IV-meds auto-flagged rows)
   const nearForm = forms.weeklyForms['near-expiry'];
   if (nearForm) {
@@ -110,7 +136,8 @@ export function syncPharmacyFormItemsIntoIvMeds(
       if (
         row.id.startsWith('auto-near::cad::') ||
         row.id.startsWith('auto-near::wf::high-alert::') ||
-        row.id.startsWith('auto-near::wf::refrigerator::')
+        row.id.startsWith('auto-near::wf::refrigerator::') ||
+        row.id.startsWith('auto-near::wf::iv-fluids-lotions::')
       ) {
         continue;
       }

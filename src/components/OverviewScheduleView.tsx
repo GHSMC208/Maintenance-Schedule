@@ -10,7 +10,7 @@ import {
   Wind,
   Wrench,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PermissionLevel } from '../types/auth';
 import type { ScheduleTask, TaskFrequency, WardUnit } from '../types/ward';
 import { formatShortDate, getTaskDueState, getTodayIso } from '../utils/dateUtils';
@@ -67,6 +67,12 @@ export function OverviewScheduleView({
   const [inspectorName, setInspectorName] = useState(defaultInspector);
   const [completionNotes, setCompletionNotes] = useState('');
   const [outcomeChoice, setOutcomeChoice] = useState<'completed' | 'follow-up'>('completed');
+
+  useEffect(() => {
+    if (!completingTask) {
+      setInspectorName(defaultInspector);
+    }
+  }, [defaultInspector, completingTask]);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [newTitle, setNewTitle] = useState('');
