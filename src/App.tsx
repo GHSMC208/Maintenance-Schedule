@@ -162,10 +162,9 @@ export default function App() {
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
 
-  // Account Sign-In, Password Reset Request & Switch User Modal state
+  // Account Sign-In, Password Reset Request & Account Modal state
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [authViewMode, setAuthViewMode] = useState<'signin' | 'reset'>('signin');
-  const [modalSwitchMode, setModalSwitchMode] = useState<'signin' | 'reset'>('signin');
   const [adminFocusStaffSignal, setAdminFocusStaffSignal] = useState(0);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -391,14 +390,6 @@ export default function App() {
 
   const openProfileSwitcher = () => {
     syncFromStorage();
-    setLoginUsername('');
-    setLoginPassword('');
-    setShowLoginPassword(false);
-    setLoginError('');
-    setModalSwitchMode('signin');
-    setResetEmail('');
-    setResetNote('');
-    setResetFeedback(null);
     setCurrentAccountPassword('');
     setNewAccountPassword('');
     setConfirmAccountPassword('');
@@ -455,7 +446,6 @@ export default function App() {
         setShowLoginPassword(false);
         setLoginError('');
         setAuthViewMode('signin');
-        setModalSwitchMode('signin');
         setProfileModalOpen(false);
         return;
       }
@@ -488,7 +478,6 @@ export default function App() {
         setShowLoginPassword(false);
         setLoginError('');
         setAuthViewMode('signin');
-        setModalSwitchMode('signin');
         setProfileModalOpen(false);
         return;
       }
@@ -555,7 +544,6 @@ export default function App() {
     setAnnualPlanViewerOpen(false);
     setProfileModalOpen(false);
     setAuthViewMode('signin');
-    setModalSwitchMode('signin');
     setLoginUsername('');
     setLoginPassword('');
     setShowLoginPassword(false);
@@ -953,7 +941,7 @@ export default function App() {
                       ? 'bg-violet-50/90 border-violet-200 text-violet-900 hover:bg-violet-100'
                       : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
                   }`}
-                  title="Account settings, switch user, or sign out"
+                  title="My account, change password, or sign out"
                 >
                   {isAdmin ? (
                     <ShieldCheck className="w-3.5 h-3.5 text-violet-600 shrink-0" />
@@ -1349,15 +1337,15 @@ export default function App() {
           onResetData={resetToInitialData}
         />
 
-        {/* Account & Switch User Modal (Credential-Protected) */}
+        {/* Account Modal */}
         {profileModalOpen && (
           <div className="no-print fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4">
             <div className="bg-white border border-violet-200 rounded-xl w-full max-w-md shadow-xl overflow-hidden">
               <div className="px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-semibold">Account &amp; Switch User</h3>
+                  <h3 className="text-base font-semibold">My Account</h3>
                   <p className="text-xs text-violet-100 mt-0.5">
-                    Sign out or sign in with another {HOSPITAL_ACCOUNT_DOMAIN} account
+                    Manage your password or sign out
                   </p>
                 </div>
                 <button
@@ -1543,161 +1531,6 @@ export default function App() {
                       className="w-full py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
                     >
                       Update My Password
-                    </button>
-                  </form>
-                )}
-
-                {/* Unified Credential Switch Account / Request Reset Form */}
-                {modalSwitchMode === 'signin' ? (
-                  <form
-                    onSubmit={handleCredentialsSignIn}
-                    className="p-4 rounded-lg bg-violet-50/70 border border-violet-200 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-violet-950">
-                        <KeyRound className="w-4 h-4 text-violet-600" />
-                        Switch Account (Admin or Staff)
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetEmail(loginUsername.trim());
-                          setResetNote('');
-                          setResetFeedback(null);
-                          setModalSwitchMode('reset');
-                        }}
-                        className="text-[11px] font-semibold text-violet-700 hover:underline cursor-pointer"
-                      >
-                        Forgot password?
-                      </button>
-                    </div>
-                    <div className="space-y-2.5">
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Username ({HOSPITAL_ACCOUNT_DOMAIN})
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          autoComplete="username"
-                          value={loginUsername}
-                          onChange={(e) => {
-                            setLoginUsername(e.target.value);
-                            setLoginError('');
-                          }}
-                          placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Password (min {MIN_PASSWORD_LENGTH} digits/characters)
-                        </label>
-                        <div className="relative">
-                          <input
-                            type={showLoginPassword ? 'text' : 'password'}
-                            required
-                            minLength={MIN_PASSWORD_LENGTH}
-                            autoComplete="current-password"
-                            value={loginPassword}
-                            onChange={(e) => {
-                              setLoginPassword(e.target.value);
-                              setLoginError('');
-                            }}
-                            placeholder={`Enter password (${MIN_PASSWORD_LENGTH}+ chars)`}
-                            className="w-full pl-2.5 pr-9 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowLoginPassword((prev) => !prev)}
-                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-                          >
-                            {showLoginPassword ? (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Eye className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    {loginError && (
-                      <div className="text-[11px] font-medium text-rose-700">{loginError}</div>
-                    )}
-                    <button
-                      type="submit"
-                      className="w-full py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Sign In &amp; Switch Account
-                    </button>
-                  </form>
-                ) : (
-                  <form
-                    onSubmit={handleSubmitResetRequest}
-                    className="p-4 rounded-lg bg-amber-50/80 border border-amber-200 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-950">
-                        <KeyRound className="w-4 h-4 text-amber-700" />
-                        Request Password Reset
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setModalSwitchMode('signin');
-                          setResetFeedback(null);
-                        }}
-                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-                      >
-                        Back
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Username ({HOSPITAL_ACCOUNT_DOMAIN})
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={resetEmail}
-                          onChange={(e) => {
-                            setResetEmail(e.target.value);
-                            setResetFeedback(null);
-                          }}
-                          placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-amber-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Optional Note
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={120}
-                          value={resetNote}
-                          onChange={(e) => setResetNote(e.target.value)}
-                          placeholder="Optional shift / contact note"
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
-                        />
-                      </div>
-                    </div>
-                    {resetFeedback && (
-                      <div
-                        className={`text-[11px] font-medium ${
-                          resetFeedback.ok ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
-                      >
-                        {resetFeedback.message}
-                      </div>
-                    )}
-                    <button
-                      type="submit"
-                      className="w-full py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Send Reset Request to Admin
                     </button>
                   </form>
                 )}
