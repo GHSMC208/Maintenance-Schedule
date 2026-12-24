@@ -50,6 +50,7 @@ interface SidebarProps {
   allowedInventoryIds?: Set<string>;
   editableModuleKeys?: Set<string>;
   staffCount?: number;
+  pendingResetCount?: number;
   activeStaffName?: string;
   myCurrentMonthTaskCount?: number;
 }
@@ -93,6 +94,7 @@ export function Sidebar({
   allowedInventoryIds,
   editableModuleKeys,
   staffCount = 0,
+  pendingResetCount = 0,
   activeStaffName,
   myCurrentMonthTaskCount = 0,
 }: SidebarProps) {
@@ -400,8 +402,18 @@ export function Sidebar({
                 </span>
                 <span className="truncate">Admin &amp; Staff</span>
               </span>
-              <span className="font-mono tabular-nums text-xs font-semibold text-violet-700 shrink-0 ml-2">
-                {staffCount}
+              <span className="flex items-center gap-1.5 shrink-0 ml-2">
+                {pendingResetCount > 0 && (
+                  <span
+                    className="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300"
+                    title={`${pendingResetCount} pending password reset request(s)`}
+                  >
+                    {pendingResetCount} reset
+                  </span>
+                )}
+                <span className="font-mono tabular-nums text-xs font-semibold text-violet-700">
+                  {staffCount}
+                </span>
               </span>
             </button>
           </div>

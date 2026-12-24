@@ -74,6 +74,7 @@ import type {
   MonthlyStoreChecklistForm,
   OxygenCheckLog,
   OxygenCylinder,
+  PasswordResetRequest,
   PharmacyCatalogItem,
   PharmacyFormsState,
   PharmacyRequestForm,
@@ -95,6 +96,8 @@ import {
   DEFAULT_STAFF_PASSWORD,
   deriveHospitalLocalPart,
   ensureHospitalAccountEmail,
+  HOSPITAL_ACCOUNT_DOMAIN,
+  isHospitalAccountEmail,
   isValidAccountPassword,
 } from '../utils/hospitalAccount';
 import {
@@ -272,6 +275,38 @@ function hydrateAccessControl(
     sanitizedAnnualPlan[currentYear] = createInitialAnnualPlanForYear(staffMembers);
   }
 
+  const sanitizedResetRequests: PasswordResetRequest[] = Array.isArray(raw.passwordResetRequests)
+    ? raw.passwordResetRequests
+        .filter(
+          (r) =>
+            r &&
+            typeof r.id === 'string' &&
+            typeof r.staffId === 'string' &&
+            validStaffIds.has(r.staffId)
+        )
+        .map((r) => {
+          const member = staffMembers.find((s) => s.id === r.staffId);
+          return {
+            id: r.id,
+            staffId: r.staffId,
+            staffName: member?.name || r.staffName || 'Ward Staff',
+            accountEmail: ensureHospitalAccountEmail(
+              member?.email || r.accountEmail || '',
+              deriveHospitalLocalPart(member?.name || r.staffName || 'staff', 'staff')
+            ),
+            requestedAt:
+              typeof r.requestedAt === 'string' && r.requestedAt
+                ? r.requestedAt
+                : new Date().toISOString(),
+            note: typeof r.note === 'string' && r.note.trim() ? r.note.trim() : undefined,
+            status: r.status === 'resolved' ? ('resolved' as const) : ('pending' as const),
+            resolvedAt: typeof r.resolvedAt === 'string' ? r.resolvedAt : undefined,
+            resolvedBy: typeof r.resolvedBy === 'string' ? r.resolvedBy : undefined,
+          };
+        })
+        .slice(0, 50)
+    : [];
+
   return {
     adminUsername: ensureHospitalAccountEmail(
       raw.adminUsername?.trim() || defaults.adminUsername,
@@ -285,6 +320,7 @@ function hydrateAccessControl(
     activeProfileId: resolvedProfileId,
     staffMembers,
     annualPlan: sanitizedAnnualPlan,
+    passwordResetRequests: sanitizedResetRequests,
   };
 }
 
@@ -2295,6 +2331,14 @@ export function useWardStore() {
           password: nextPassword,
         };
       });
+      const passwordWasUpdated =
+        patch.password !== undefined && isValidAccountPassword(patch.password);
+      const nowIso = new Date().toISOString();
+      const updatedResetRequests = (current.passwordResetRequests || []).map((req) =>
+        passwordWasUpdated && req.staffId === staffId && req.status === 'pending'
+          ? { ...req, status: 'resolved' as const, resolvedAt: nowIso, resolvedBy: 'Updated' }
+          : req
+      );
       const activeStillValid =
         current.activeProfileId === '' ||
         current.activeProfileId === 'admin' ||
@@ -2305,6 +2349,7 @@ export function useWardStore() {
           ...current,
           activeProfileId: activeStillValid ? current.activeProfileId : '',
           staffMembers: updatedStaff,
+          passwordResetRequests: updatedResetRequests,
         },
       };
     });
@@ -2337,6 +2382,9 @@ export function useWardStore() {
             current.activeProfileId === staffId ? '' : current.activeProfileId,
           staffMembers: remainingStaff,
           annualPlan: cleanedAnnualPlan,
+          passwordResetRequests: (current.passwordResetRequests || []).filter(
+            (r) => r.staffId !== staffId
+          ),
         },
       };
     });
@@ -2400,6 +2448,159 @@ export function useWardStore() {
             patch.adminPassword && isValidAccountPassword(patch.adminPassword)
               ? patch.adminPassword.trim()
               : current.adminPassword,
+        },
+      };
+    });
+  };
+
+  const requestPasswordReset = (
+    accountEmailInput: string,
+    note?: string
+  ): { ok: boolean; message: string } => {
+    const normalized = accountEmailInput.trim().toLowerCase();
+    if (!isHospitalAccountEmail(normalized)) {
+      return {
+        ok: false,
+        message: `Please enter a valid username ending with ${HOSPITAL_ACCOUNT_DOMAIN}.`,
+      };
+    }
+
+    const current = hydrateAccessControl(data.accessControl);
+    const adminEmail = ensureHospitalAccountEmail(current.adminUsername, 'admin');
+    if (normalized === adminEmail) {
+      return {
+        ok: false,
+        message:
+          'Admin passwords are managed directly by the Ward Administrator in Admin & Staff → Admin Account & Rules.',
+      };
+    }
+
+    const matchedStaff = current.staffMembers.find(
+      (member) =>
+        ensureHospitalAccountEmail(
+          member.email || '',
+          deriveHospitalLocalPart(member.name, 'staff')
+        ) === normalized
+    );
+
+    if (!matchedStaff) {
+      return {
+        ok: false,
+        message: 'No ward staff account matches this username. Please check with Ward Admin.',
+      };
+    }
+
+    if (matchedStaff.status !== 'active') {
+      return {
+        ok: false,
+        message: 'This staff account is inactive. Please contact Ward Admin directly.',
+      };
+    }
+
+    const cleanNote = note?.trim() || undefined;
+    const nowIso = new Date().toISOString();
+    const requestEmail = ensureHospitalAccountEmail(
+      matchedStaff.email || '',
+      deriveHospitalLocalPart(matchedStaff.name, 'staff')
+    );
+
+    setData((prev) => {
+      const ac = hydrateAccessControl(prev.accessControl);
+      const existing = ac.passwordResetRequests || [];
+      const existingPendingIdx = existing.findIndex(
+        (r) => r.staffId === matchedStaff.id && r.status === 'pending'
+      );
+
+      let nextRequests: PasswordResetRequest[];
+      if (existingPendingIdx >= 0) {
+        const refreshed: PasswordResetRequest = {
+          ...existing[existingPendingIdx],
+          staffName: matchedStaff.name,
+          accountEmail: requestEmail,
+          requestedAt: nowIso,
+          note: cleanNote ?? existing[existingPendingIdx].note,
+        };
+        nextRequests = [
+          refreshed,
+          ...existing.filter((_, idx) => idx !== existingPendingIdx),
+        ].slice(0, 50);
+      } else {
+        const newReq: PasswordResetRequest = {
+          id: `pwr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          staffId: matchedStaff.id,
+          staffName: matchedStaff.name,
+          accountEmail: requestEmail,
+          requestedAt: nowIso,
+          note: cleanNote,
+          status: 'pending',
+        };
+        nextRequests = [newReq, ...existing].slice(0, 50);
+      }
+
+      return {
+        ...prev,
+        accessControl: {
+          ...ac,
+          passwordResetRequests: nextRequests,
+        },
+      };
+    });
+
+    return {
+      ok: true,
+      message: `Password reset request sent to Ward Admin for ${requestEmail}. Once reset, sign in and change your password anytime from your account.`,
+    };
+  };
+
+  const resolvePasswordResetRequest = (
+    requestId: string,
+    newPassword: string,
+    resolvedBy?: string
+  ): boolean => {
+    if (!isValidAccountPassword(newPassword)) return false;
+    const cleanPwd = newPassword.trim();
+    const nowIso = new Date().toISOString();
+    let resolved = false;
+
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      const targetReq = (current.passwordResetRequests || []).find((r) => r.id === requestId);
+      if (!targetReq) return prev;
+      resolved = true;
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          staffMembers: current.staffMembers.map((s) =>
+            s.id === targetReq.staffId ? { ...s, password: cleanPwd } : s
+          ),
+          passwordResetRequests: (current.passwordResetRequests || []).map((r) =>
+            r.staffId === targetReq.staffId && r.status === 'pending'
+              ? {
+                  ...r,
+                  status: 'resolved' as const,
+                  resolvedAt: nowIso,
+                  resolvedBy: resolvedBy?.trim() || current.adminDisplayName,
+                }
+              : r
+          ),
+        },
+      };
+    });
+
+    return resolved;
+  };
+
+  const dismissPasswordResetRequest = (requestId: string) => {
+    setData((prev) => {
+      const current = hydrateAccessControl(prev.accessControl);
+      return {
+        ...prev,
+        accessControl: {
+          ...current,
+          passwordResetRequests: (current.passwordResetRequests || []).filter(
+            (r) => r.id !== requestId
+          ),
         },
       };
     });
@@ -2863,6 +3064,9 @@ export function useWardStore() {
     deleteStaffMember,
     setStaffModulePermission,
     updateAdminCredentials,
+    requestPasswordReset,
+    resolvePasswordResetRequest,
+    dismissPasswordResetRequest,
     setAnnualTaskStaff,
     copyAnnualTaskAcrossYear,
     copyAnnualMonthToAllMonths,

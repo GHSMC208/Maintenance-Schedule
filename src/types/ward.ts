@@ -612,6 +612,18 @@ export type MonthlyStaffAssignments = Record<string, string[]>;
 export type YearlyStaffPlan = Record<number, MonthlyStaffAssignments>;
 export type AnnualPlanByYear = Record<number, YearlyStaffPlan>;
 
+export interface PasswordResetRequest {
+  id: string;
+  staffId: string;
+  staffName: string;
+  accountEmail: string;
+  requestedAt: string; // ISO timestamp
+  note?: string;
+  status: 'pending' | 'resolved';
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
 export interface WardAccessControlState {
   adminUsername: string;
   adminPassword: string;
@@ -619,6 +631,7 @@ export interface WardAccessControlState {
   activeProfileId: string; // 'admin' or WardStaffMember.id
   staffMembers: WardStaffMember[];
   annualPlan?: AnnualPlanByYear;
+  passwordResetRequests?: PasswordResetRequest[];
 }
 
 export interface WardStoreData {

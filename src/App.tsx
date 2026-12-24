@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -129,6 +130,9 @@ export default function App() {
     updateStaffMember,
     deleteStaffMember,
     updateAdminCredentials,
+    requestPasswordReset,
+    resolvePasswordResetRequest,
+    dismissPasswordResetRequest,
     setAnnualTaskStaff,
     copyAnnualTaskAcrossYear,
     copyAnnualMonthToAllMonths,
@@ -157,19 +161,28 @@ export default function App() {
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
 
-  // Account Sign-In & Switch User Modal state (users start signed out on every window launch)
+  // Account Sign-In, Password Reset Request & Switch User Modal state
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [authViewMode, setAuthViewMode] = useState<'signin' | 'reset'>('signin');
+  const [modalSwitchMode, setModalSwitchMode] = useState<'signin' | 'reset'>('signin');
+  const [adminFocusStaffSignal, setAdminFocusStaffSignal] = useState(0);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
 
-  // Signed-in Staff self-service password change state
-  const [staffNewPassword, setStaffNewPassword] = useState('');
-  const [staffConfirmPassword, setStaffConfirmPassword] = useState('');
-  const [showStaffNewPassword, setShowStaffNewPassword] = useState(false);
-  const [staffPwdError, setStaffPwdError] = useState('');
-  const [staffPwdSaved, setStaffPwdSaved] = useState(false);
+  // Forgot / Request Password Reset form state
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetNote, setResetNote] = useState('');
+  const [resetFeedback, setResetFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Signed-in User (Admin or Staff) self-service Change Password state
+  const [currentAccountPassword, setCurrentAccountPassword] = useState('');
+  const [newAccountPassword, setNewAccountPassword] = useState('');
+  const [confirmAccountPassword, setConfirmAccountPassword] = useState('');
+  const [showAccountPassword, setShowAccountPassword] = useState(false);
+  const [accountPwdError, setAccountPwdError] = useState('');
+  const [accountPwdSaved, setAccountPwdSaved] = useState(false);
 
   const allCategories = useMemo(
     () => [...CORE_CATEGORIES, ...data.customCategories],
@@ -380,12 +393,34 @@ export default function App() {
     setLoginPassword('');
     setShowLoginPassword(false);
     setLoginError('');
-    setStaffNewPassword('');
-    setStaffConfirmPassword('');
-    setShowStaffNewPassword(false);
-    setStaffPwdError('');
-    setStaffPwdSaved(false);
+    setModalSwitchMode('signin');
+    setResetEmail('');
+    setResetNote('');
+    setResetFeedback(null);
+    setCurrentAccountPassword('');
+    setNewAccountPassword('');
+    setConfirmAccountPassword('');
+    setShowAccountPassword(false);
+    setAccountPwdError('');
+    setAccountPwdSaved(false);
     setProfileModalOpen(true);
+  };
+
+  const handleOpenResetMode = () => {
+    setResetEmail(loginUsername.trim());
+    setResetNote('');
+    setResetFeedback(null);
+    setLoginError('');
+    setAuthViewMode('reset');
+  };
+
+  const handleSubmitResetRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = requestPasswordReset(resetEmail, resetNote);
+    setResetFeedback(res);
+    if (res.ok) {
+      setResetNote('');
+    }
   };
 
   const handleCredentialsSignIn = (e: React.FormEvent) => {
@@ -412,6 +447,8 @@ export default function App() {
         setLoginPassword('');
         setShowLoginPassword(false);
         setLoginError('');
+        setAuthViewMode('signin');
+        setModalSwitchMode('signin');
         setProfileModalOpen(false);
         return;
       }
@@ -443,6 +480,8 @@ export default function App() {
         setLoginPassword('');
         setShowLoginPassword(false);
         setLoginError('');
+        setAuthViewMode('signin');
+        setModalSwitchMode('signin');
         setProfileModalOpen(false);
         return;
       }
@@ -453,26 +492,48 @@ export default function App() {
     setLoginError('Invalid username or password.');
   };
 
-  const handleStaffChangePassword = (e: React.FormEvent) => {
+  const handleAccountChangePassword = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeStaff) return;
-    setStaffPwdError('');
-    setStaffPwdSaved(false);
+    setAccountPwdError('');
+    setAccountPwdSaved(false);
 
-    if (!isValidAccountPassword(staffNewPassword)) {
-      setStaffPwdError(`New password must be at least ${MIN_PASSWORD_LENGTH} digits/characters.`);
+    const expectedCurrentPassword = isAdmin
+      ? accessControl.adminPassword
+      : activeStaff?.password && isValidAccountPassword(activeStaff.password)
+        ? activeStaff.password
+        : DEFAULT_STAFF_PASSWORD;
+
+    if (currentAccountPassword !== expectedCurrentPassword) {
+      setAccountPwdError('Current password is incorrect.');
       return;
     }
-    if (staffNewPassword !== staffConfirmPassword) {
-      setStaffPwdError('Passwords do not match.');
+
+    if (!isValidAccountPassword(newAccountPassword)) {
+      setAccountPwdError(`New password must be at least ${MIN_PASSWORD_LENGTH} digits/characters.`);
       return;
     }
 
-    updateStaffMember(activeStaff.id, { password: staffNewPassword });
-    setStaffNewPassword('');
-    setStaffConfirmPassword('');
-    setShowStaffNewPassword(false);
-    setStaffPwdSaved(true);
+    if (newAccountPassword !== confirmAccountPassword) {
+      setAccountPwdError('New passwords do not match.');
+      return;
+    }
+
+    if (newAccountPassword.trim() === expectedCurrentPassword) {
+      setAccountPwdError('Please choose a new password different from your current password.');
+      return;
+    }
+
+    if (isAdmin) {
+      updateAdminCredentials({ adminPassword: newAccountPassword.trim() });
+    } else if (activeStaff) {
+      updateStaffMember(activeStaff.id, { password: newAccountPassword.trim() });
+    }
+
+    setCurrentAccountPassword('');
+    setNewAccountPassword('');
+    setConfirmAccountPassword('');
+    setShowAccountPassword(false);
+    setAccountPwdSaved(true);
   };
 
   const handleSignOut = () => {
@@ -481,14 +542,20 @@ export default function App() {
     setReportModalOpen(false);
     setAnnualPlanViewerOpen(false);
     setProfileModalOpen(false);
+    setAuthViewMode('signin');
+    setModalSwitchMode('signin');
     setLoginUsername('');
     setLoginPassword('');
     setShowLoginPassword(false);
     setLoginError('');
-    setStaffNewPassword('');
-    setStaffConfirmPassword('');
-    setStaffPwdError('');
-    setStaffPwdSaved(false);
+    setResetEmail('');
+    setResetNote('');
+    setResetFeedback(null);
+    setCurrentAccountPassword('');
+    setNewAccountPassword('');
+    setConfirmAccountPassword('');
+    setAccountPwdError('');
+    setAccountPwdSaved(false);
   };
 
   const activeTheme = useMemo(
@@ -497,6 +564,10 @@ export default function App() {
   );
 
   const activeStaffCount = accessControl.staffMembers.filter((s) => s.status === 'active').length;
+  const pendingResetRequests = useMemo(
+    () => (accessControl.passwordResetRequests || []).filter((r) => r.status === 'pending'),
+    [accessControl.passwordResetRequests]
+  );
 
   if (!isAdmin && !activeStaff) {
     return (
@@ -519,97 +590,206 @@ export default function App() {
                 </div>
               </div>
 
-              <form onSubmit={handleCredentialsSignIn} className="p-6 space-y-4">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">Sign In</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Enter your hospital username ({HOSPITAL_ACCOUNT_DOMAIN}) and password to access
-                    your workspace.
-                  </p>
-                </div>
+              {authViewMode === 'signin' ? (
+                <form onSubmit={handleCredentialsSignIn} className="p-6 space-y-4">
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900">Sign In</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Enter your hospital username ({HOSPITAL_ACCOUNT_DOMAIN}) and password to
+                      access your workspace.
+                    </p>
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="signin-username"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Username ({HOSPITAL_ACCOUNT_DOMAIN})
-                  </label>
-                  <input
-                    id="signin-username"
-                    type="text"
-                    required
-                    autoFocus
-                    autoComplete="username"
-                    value={loginUsername}
-                    onChange={(e) => {
-                      setLoginUsername(e.target.value);
-                      setLoginError('');
-                    }}
-                    placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
-                    className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="signin-password"
-                    className="block text-xs font-medium text-slate-700 mb-1"
-                  >
-                    Password (minimum {MIN_PASSWORD_LENGTH} digits/characters)
-                  </label>
-                  <div className="relative">
+                  <div>
+                    <label
+                      htmlFor="signin-username"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Username ({HOSPITAL_ACCOUNT_DOMAIN})
+                    </label>
                     <input
-                      id="signin-password"
-                      type={showLoginPassword ? 'text' : 'password'}
+                      id="signin-username"
+                      type="text"
                       required
-                      minLength={MIN_PASSWORD_LENGTH}
-                      autoComplete="current-password"
-                      value={loginPassword}
+                      autoFocus
+                      autoComplete="username"
+                      value={loginUsername}
                       onChange={(e) => {
-                        setLoginPassword(e.target.value);
+                        setLoginUsername(e.target.value);
                         setLoginError('');
                       }}
-                      placeholder={`Enter password (${MIN_PASSWORD_LENGTH}+ characters)`}
-                      className="w-full pl-3 pr-10 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                      placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
+                      className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
                     />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label
+                        htmlFor="signin-password"
+                        className="block text-xs font-medium text-slate-700"
+                      >
+                        Password (min {MIN_PASSWORD_LENGTH} digits/chars)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleOpenResetMode}
+                        className="text-[11px] font-semibold text-teal-700 hover:text-teal-900 hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="signin-password"
+                        type={showLoginPassword ? 'text' : 'password'}
+                        required
+                        minLength={MIN_PASSWORD_LENGTH}
+                        autoComplete="current-password"
+                        value={loginPassword}
+                        onChange={(e) => {
+                          setLoginPassword(e.target.value);
+                          setLoginError('');
+                        }}
+                        placeholder={`Enter password (${MIN_PASSWORD_LENGTH}+ characters)`}
+                        className="w-full pl-3 pr-10 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword((prev) => !prev)}
+                        aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        {showLoginPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {loginError && (
+                    <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                      {loginError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-lg bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Sign In
+                  </button>
+
+                  <div className="text-center">
                     <button
                       type="button"
-                      onClick={() => setShowLoginPassword((prev) => !prev)}
-                      aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      onClick={handleOpenResetMode}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-teal-700 cursor-pointer"
                     >
-                      {showLoginPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
+                      <KeyRound className="w-3.5 h-3.5" />
+                      Request a Password Reset from Ward Admin
                     </button>
                   </div>
-                </div>
 
-                {loginError && (
-                  <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
-                    {loginError}
+                  <div className="pt-2 border-t border-slate-100 flex items-start gap-2 text-[11px] text-slate-500">
+                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <span>
+                      All Admin and Staff users must sign in with their assigned account
+                      credentials. Sessions automatically sign out when the app window is closed.
+                    </span>
                   </div>
-                )}
+                </form>
+              ) : (
+                <form onSubmit={handleSubmitResetRequest} className="p-6 space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-900">
+                        Request Password Reset
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Enter your {HOSPITAL_ACCOUNT_DOMAIN} username to notify Ward Admin to reset
+                        your password.
+                      </p>
+                    </div>
+                  </div>
 
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-lg bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
-                >
-                  <LogIn className="w-4 h-4" />
-                  Sign In
-                </button>
+                  <div>
+                    <label
+                      htmlFor="reset-username"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Your Username ({HOSPITAL_ACCOUNT_DOMAIN})
+                    </label>
+                    <input
+                      id="reset-username"
+                      type="text"
+                      required
+                      autoFocus
+                      value={resetEmail}
+                      onChange={(e) => {
+                        setResetEmail(e.target.value);
+                        setResetFeedback(null);
+                      }}
+                      placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
+                      className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-start gap-2 text-[11px] text-slate-500">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                  <span>
-                    All Admin and Staff users must sign in with their assigned account credentials.
-                    Sessions automatically sign out when the app window is closed.
-                  </span>
-                </div>
-              </form>
+                  <div>
+                    <label
+                      htmlFor="reset-note"
+                      className="block text-xs font-medium text-slate-700 mb-1"
+                    >
+                      Optional Note (Shift / Contact Ext.)
+                    </label>
+                    <input
+                      id="reset-note"
+                      type="text"
+                      maxLength={120}
+                      value={resetNote}
+                      onChange={(e) => setResetNote(e.target.value)}
+                      placeholder="e.g., Morning shift CCU, ext. 2081"
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  {resetFeedback && (
+                    <div
+                      className={`px-3 py-2.5 rounded-lg border text-xs font-medium ${
+                        resetFeedback.ok
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-rose-50 border-rose-200 text-rose-700'
+                      }`}
+                    >
+                      {resetFeedback.message}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                    >
+                      <KeyRound className="w-4 h-4" />
+                      Send Reset Request
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthViewMode('signin');
+                        setResetFeedback(null);
+                      }}
+                      className="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Back to Sign In
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
 
@@ -655,6 +835,7 @@ export default function App() {
             allowedInventoryIds={allowedInventoryIds}
             editableModuleKeys={editableModuleKeys}
             staffCount={activeStaffCount}
+            pendingResetCount={pendingResetRequests.length}
             activeStaffName={activeStaff?.name}
             myCurrentMonthTaskCount={editableModuleKeys.size}
           />
@@ -689,6 +870,7 @@ export default function App() {
                 allowedInventoryIds={allowedInventoryIds}
                 editableModuleKeys={editableModuleKeys}
                 staffCount={activeStaffCount}
+                pendingResetCount={pendingResetRequests.length}
                 activeStaffName={activeStaff?.name}
                 myCurrentMonthTaskCount={editableModuleKeys.size}
               />
@@ -800,6 +982,37 @@ export default function App() {
 
           {/* Active View Content */}
           <main className="flex-1 p-6 max-w-[1380px] w-full mx-auto">
+            {/* Admin Alert Strip for Pending Password Reset Requests */}
+            {isAdmin && pendingResetRequests.length > 0 && effectiveActiveNav !== 'admin-staff' && (
+              <div className="no-print mb-4 px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <KeyRound className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>
+                      {pendingResetRequests.length} Pending Password Reset Request
+                      {pendingResetRequests.length > 1 ? 's' : ''}:
+                    </strong>{' '}
+                    {pendingResetRequests
+                      .slice(0, 3)
+                      .map((r) => r.staffName)
+                      .join(', ')}
+                    {pendingResetRequests.length > 3
+                      ? ` +${pendingResetRequests.length - 3} more`
+                      : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveNav('admin-staff');
+                    setAdminFocusStaffSignal((prev) => prev + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Review Requests
+                </button>
+              </div>
+            )}
 
             {/* Slim Assigned Staff Strip for Monthly Tasks (Inventory & Expiry + Environmental & Fire) */}
             {isMonthlyAssignedNav(effectiveActiveNav) && (
@@ -891,6 +1104,7 @@ export default function App() {
                 categoryAlertCounts={metrics.categoryAlertCounts}
                 envAlertCount={metrics.envAlertCount}
                 onNavigate={handleSelectNav}
+                onOpenChangePassword={openProfileSwitcher}
               />
             )}
 
@@ -906,6 +1120,9 @@ export default function App() {
                 onCopyAnnualMonthToAllMonths={copyAnnualMonthToAllMonths}
                 onAutoRotateAnnualPlan={autoRotateAnnualPlan}
                 onUpdateAdminCredentials={updateAdminCredentials}
+                onResolvePasswordReset={resolvePasswordResetRequest}
+                onDismissPasswordReset={dismissPasswordResetRequest}
+                focusStaffTabSignal={adminFocusStaffSignal}
                 onSignOutAdmin={handleSignOut}
               />
             )}
@@ -1216,10 +1433,10 @@ export default function App() {
                   </div>
                 ) : null}
 
-                {/* Staff Self-Service Password Update */}
-                {!isAdmin && activeStaff && (
+                {/* Self-Service Password Update (Available to Every Signed-In Account: Staff & Admin) */}
+                {(isAdmin || activeStaff) && (
                   <form
-                    onSubmit={handleStaffChangePassword}
+                    onSubmit={handleAccountChangePassword}
                     className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1229,10 +1446,10 @@ export default function App() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setShowStaffNewPassword((prev) => !prev)}
+                        onClick={() => setShowAccountPassword((prev) => !prev)}
                         className="text-[11px] text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 cursor-pointer"
                       >
-                        {showStaffNewPassword ? (
+                        {showAccountPassword ? (
                           <>
                             <EyeOff className="w-3.5 h-3.5" />
                             Hide
@@ -1245,20 +1462,37 @@ export default function App() {
                         )}
                       </button>
                     </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                        Current Password
+                      </label>
+                      <input
+                        type={showAccountPassword ? 'text' : 'password'}
+                        required
+                        value={currentAccountPassword}
+                        onChange={(e) => {
+                          setCurrentAccountPassword(e.target.value);
+                          setAccountPwdError('');
+                          setAccountPwdSaved(false);
+                        }}
+                        placeholder="Enter current password"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600"
+                      />
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
                           New Password (min {MIN_PASSWORD_LENGTH})
                         </label>
                         <input
-                          type={showStaffNewPassword ? 'text' : 'password'}
+                          type={showAccountPassword ? 'text' : 'password'}
                           required
                           minLength={MIN_PASSWORD_LENGTH}
-                          value={staffNewPassword}
+                          value={newAccountPassword}
                           onChange={(e) => {
-                            setStaffNewPassword(e.target.value);
-                            setStaffPwdError('');
-                            setStaffPwdSaved(false);
+                            setNewAccountPassword(e.target.value);
+                            setAccountPwdError('');
+                            setAccountPwdSaved(false);
                           }}
                           placeholder={`${MIN_PASSWORD_LENGTH}+ digits/chars`}
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600"
@@ -1266,27 +1500,27 @@ export default function App() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Confirm Password
+                          Confirm New Password
                         </label>
                         <input
-                          type={showStaffNewPassword ? 'text' : 'password'}
+                          type={showAccountPassword ? 'text' : 'password'}
                           required
                           minLength={MIN_PASSWORD_LENGTH}
-                          value={staffConfirmPassword}
+                          value={confirmAccountPassword}
                           onChange={(e) => {
-                            setStaffConfirmPassword(e.target.value);
-                            setStaffPwdError('');
-                            setStaffPwdSaved(false);
+                            setConfirmAccountPassword(e.target.value);
+                            setAccountPwdError('');
+                            setAccountPwdSaved(false);
                           }}
-                          placeholder="Re-enter password"
+                          placeholder="Re-enter new password"
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600"
                         />
                       </div>
                     </div>
-                    {staffPwdError && (
-                      <div className="text-[11px] font-medium text-rose-700">{staffPwdError}</div>
+                    {accountPwdError && (
+                      <div className="text-[11px] font-medium text-rose-700">{accountPwdError}</div>
                     )}
-                    {staffPwdSaved && (
+                    {accountPwdSaved && (
                       <div className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Password updated successfully.
@@ -1296,81 +1530,165 @@ export default function App() {
                       type="submit"
                       className="w-full py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
                     >
-                      Update Password
+                      Update My Password
                     </button>
                   </form>
                 )}
 
-                {/* Unified Credential Sign-In / Switch Account Form */}
-                <form
-                  onSubmit={handleCredentialsSignIn}
-                  className="p-4 rounded-lg bg-violet-50/70 border border-violet-200 space-y-3"
-                >
-                  <div className="flex items-center gap-2 text-xs font-semibold text-violet-950">
-                    <KeyRound className="w-4 h-4 text-violet-600" />
-                    Switch Account (Admin or Staff)
-                  </div>
-                  <div className="space-y-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        Username ({HOSPITAL_ACCOUNT_DOMAIN})
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        autoComplete="username"
-                        value={loginUsername}
-                        onChange={(e) => {
-                          setLoginUsername(e.target.value);
-                          setLoginError('');
+                {/* Unified Credential Switch Account / Request Reset Form */}
+                {modalSwitchMode === 'signin' ? (
+                  <form
+                    onSubmit={handleCredentialsSignIn}
+                    className="p-4 rounded-lg bg-violet-50/70 border border-violet-200 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-violet-950">
+                        <KeyRound className="w-4 h-4 text-violet-600" />
+                        Switch Account (Admin or Staff)
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetEmail(loginUsername.trim());
+                          setResetNote('');
+                          setResetFeedback(null);
+                          setModalSwitchMode('reset');
                         }}
-                        placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
-                        className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                      />
+                        className="text-[11px] font-semibold text-violet-700 hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        Password (min {MIN_PASSWORD_LENGTH} digits/characters)
-                      </label>
-                      <div className="relative">
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Username ({HOSPITAL_ACCOUNT_DOMAIN})
+                        </label>
                         <input
-                          type={showLoginPassword ? 'text' : 'password'}
+                          type="text"
                           required
-                          minLength={MIN_PASSWORD_LENGTH}
-                          autoComplete="current-password"
-                          value={loginPassword}
+                          autoComplete="username"
+                          value={loginUsername}
                           onChange={(e) => {
-                            setLoginPassword(e.target.value);
+                            setLoginUsername(e.target.value);
                             setLoginError('');
                           }}
-                          placeholder={`Enter password (${MIN_PASSWORD_LENGTH}+ chars)`}
-                          className="w-full pl-2.5 pr-9 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                          placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setShowLoginPassword((prev) => !prev)}
-                          aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-                        >
-                          {showLoginPassword ? (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          ) : (
-                            <Eye className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Password (min {MIN_PASSWORD_LENGTH} digits/characters)
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showLoginPassword ? 'text' : 'password'}
+                            required
+                            minLength={MIN_PASSWORD_LENGTH}
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => {
+                              setLoginPassword(e.target.value);
+                              setLoginError('');
+                            }}
+                            placeholder={`Enter password (${MIN_PASSWORD_LENGTH}+ chars)`}
+                            className="w-full pl-2.5 pr-9 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          >
+                            {showLoginPassword ? (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {loginError && (
-                    <div className="text-[11px] font-medium text-rose-700">{loginError}</div>
-                  )}
-                  <button
-                    type="submit"
-                    className="w-full py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
+                    {loginError && (
+                      <div className="text-[11px] font-medium text-rose-700">{loginError}</div>
+                    )}
+                    <button
+                      type="submit"
+                      className="w-full py-1.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Sign In &amp; Switch Account
+                    </button>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={handleSubmitResetRequest}
+                    className="p-4 rounded-lg bg-amber-50/80 border border-amber-200 space-y-3"
                   >
-                    Sign In &amp; Switch Account
-                  </button>
-                </form>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-950">
+                        <KeyRound className="w-4 h-4 text-amber-700" />
+                        Request Password Reset
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalSwitchMode('signin');
+                          setResetFeedback(null);
+                        }}
+                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                      >
+                        Back
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Username ({HOSPITAL_ACCOUNT_DOMAIN})
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={resetEmail}
+                          onChange={(e) => {
+                            setResetEmail(e.target.value);
+                            setResetFeedback(null);
+                          }}
+                          placeholder={`username${HOSPITAL_ACCOUNT_DOMAIN}`}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-amber-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                          Optional Note
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={resetNote}
+                          onChange={(e) => setResetNote(e.target.value)}
+                          placeholder="Optional shift / contact note"
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+                    {resetFeedback && (
+                      <div
+                        className={`text-[11px] font-medium ${
+                          resetFeedback.ok ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {resetFeedback.message}
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      className="w-full py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Send Reset Request to Admin
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           </div>

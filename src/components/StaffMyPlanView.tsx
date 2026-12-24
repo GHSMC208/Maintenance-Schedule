@@ -8,6 +8,7 @@ import {
   Eye,
   Flame,
   FlaskConical,
+  KeyRound,
   Package,
   Pill,
   Printer,
@@ -32,6 +33,7 @@ interface StaffMyPlanViewProps {
   categoryAlertCounts: Record<string, number>;
   envAlertCount: number;
   onNavigate: (nav: NavSectionId) => void;
+  onOpenChangePassword?: () => void;
 }
 
 interface MonthlyTaskRow {
@@ -77,6 +79,7 @@ export function StaffMyPlanView({
   categoryAlertCounts,
   envAlertCount,
   onNavigate,
+  onOpenChangePassword,
 }: StaffMyPlanViewProps) {
   const today = getTodayIso();
   const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
@@ -218,6 +221,16 @@ export function StaffMyPlanView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenChangePassword && (
+              <button
+                type="button"
+                onClick={onOpenChangePassword}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white ring-1 ring-white/30 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" />
+                Change Password
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}

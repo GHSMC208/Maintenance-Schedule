@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
 import { getTodayIso } from '../utils/dateUtils';
@@ -89,6 +89,13 @@ interface AdminStaffAssignmentsViewProps {
     adminUsername?: string;
     adminPassword?: string;
   }) => void;
+  onResolvePasswordReset: (
+    requestId: string,
+    newPassword: string,
+    resolvedBy?: string
+  ) => boolean;
+  onDismissPasswordReset: (requestId: string) => void;
+  focusStaffTabSignal?: number;
   onSignOutAdmin: () => void;
 }
 
@@ -118,6 +125,9 @@ export function AdminStaffAssignmentsView({
   onCopyAnnualMonthToAllMonths,
   onAutoRotateAnnualPlan,
   onUpdateAdminCredentials,
+  onResolvePasswordReset,
+  onDismissPasswordReset,
+  focusStaffTabSignal = 0,
   onSignOutAdmin,
 }: AdminStaffAssignmentsViewProps) {
   const today = getTodayIso();
@@ -125,6 +135,54 @@ export function AdminStaffAssignmentsView({
   const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
 
   const [activeTab, setActiveTab] = useState<AdminTab>('annual-plan');
+  const [resetPwdDrafts, setResetPwdDrafts] = useState<Record<string, string>>({});
+  const [resetPwdErrors, setResetPwdErrors] = useState<Record<string, string>>({});
+  const [resetSuccessNotice, setResetSuccessNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusStaffTabSignal > 0) {
+      setActiveTab('staff');
+    }
+  }, [focusStaffTabSignal]);
+
+  const pendingResetRequests = useMemo(
+    () => (accessControl.passwordResetRequests || []).filter((r) => r.status === 'pending'),
+    [accessControl.passwordResetRequests]
+  );
+
+  const pendingResetStaffIds = useMemo(
+    () => new Set(pendingResetRequests.map((r) => r.staffId)),
+    [pendingResetRequests]
+  );
+
+  const generateSixDigitCode = () => String(Math.floor(100000 + Math.random() * 900000));
+
+  const handleResolveReset = (reqId: string, staffName: string, accountEmail: string) => {
+    const draft = (resetPwdDrafts[reqId] ?? '').trim();
+    if (!isValidAccountPassword(draft)) {
+      setResetPwdErrors((prev) => ({
+        ...prev,
+        [reqId]: `Password must be at least ${MIN_PASSWORD_LENGTH} digits/characters.`,
+      }));
+      return;
+    }
+    const ok = onResolvePasswordReset(reqId, draft, accessControl.adminDisplayName);
+    if (ok) {
+      setResetPwdDrafts((prev) => {
+        const next = { ...prev };
+        delete next[reqId];
+        return next;
+      });
+      setResetPwdErrors((prev) => {
+        const next = { ...prev };
+        delete next[reqId];
+        return next;
+      });
+      setResetSuccessNotice(
+        `Password reset for ${staffName} (${accountEmail}). New temporary password: ${draft} — they can sign in now and change it from their account.`
+      );
+    }
+  };
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [moduleSearch, setModuleSearch] = useState('');
   const [rotateStaffPerTask, setRotateStaffPerTask] = useState<number>(2);
@@ -519,6 +577,17 @@ export function AdminStaffAssignmentsView({
           >
             <Users className="w-3.5 h-3.5" />
             Staff Directory ({accessControl.staffMembers.length})
+            {pendingResetRequests.length > 0 && (
+              <span
+                className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums ${
+                  activeTab === 'staff'
+                    ? 'bg-amber-300 text-amber-950'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                }`}
+              >
+                {pendingResetRequests.length} reset
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -802,7 +871,137 @@ export function AdminStaffAssignmentsView({
 
       {/* TAB 2: STAFF DIRECTORY */}
       {activeTab === 'staff' && (
-        <section className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+        <div className="space-y-4">
+          {resetSuccessNotice && (
+            <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start justify-between gap-3 text-xs shadow-2xs">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span className="font-medium">{resetSuccessNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetSuccessNotice(null)}
+                className="p-0.5 text-emerald-700 hover:text-emerald-950 cursor-pointer shrink-0"
+                aria-label="Dismiss notification"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Pending Password Reset Requests Queue */}
+          {pendingResetRequests.length > 0 && (
+            <section className="bg-amber-50/75 border border-amber-300 rounded-xl shadow-xs overflow-hidden">
+              <div className="px-5 py-3.5 bg-amber-100/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-amber-800 shrink-0" />
+                  <h3 className="text-sm font-semibold text-amber-950">
+                    Pending Password Reset Requests ({pendingResetRequests.length})
+                  </h3>
+                </div>
+                <span className="text-[11px] font-medium text-amber-800">
+                  Set a temporary password (min {MIN_PASSWORD_LENGTH} digits/chars) and share it with
+                  the staff member.
+                </span>
+              </div>
+
+              <div className="divide-y divide-amber-200/80">
+                {pendingResetRequests.map((req) => {
+                  const draftPwd = resetPwdDrafts[req.id] ?? '';
+                  const draftErr = resetPwdErrors[req.id] ?? '';
+                  const requestedDateLabel = (() => {
+                    try {
+                      return new Date(req.requestedAt).toLocaleString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                    } catch {
+                      return req.requestedAt.slice(0, 16);
+                    }
+                  })();
+
+                  return (
+                    <div
+                      key={req.id}
+                      className="px-5 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white/85"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-900">
+                            {req.staffName}
+                          </span>
+                          <span className="text-[11px] font-mono text-teal-700">
+                            {req.accountEmail}
+                          </span>
+                          <span className="text-[10px] font-medium text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded">
+                            Requested {requestedDateLabel}
+                          </span>
+                        </div>
+                        {req.note && (
+                          <p className="text-[11px] text-slate-600">
+                            Note: <span className="italic">{req.note}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={draftPwd}
+                            onChange={(e) => {
+                              setResetPwdDrafts((prev) => ({ ...prev, [req.id]: e.target.value }));
+                              setResetPwdErrors((prev) => ({ ...prev, [req.id]: '' }));
+                            }}
+                            placeholder={`New password (${MIN_PASSWORD_LENGTH}+)`}
+                            className="w-44 px-2.5 py-1.5 text-xs font-mono bg-white border border-amber-300 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const code = generateSixDigitCode();
+                              setResetPwdDrafts((prev) => ({ ...prev, [req.id]: code }));
+                              setResetPwdErrors((prev) => ({ ...prev, [req.id]: '' }));
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer whitespace-nowrap"
+                            title="Generate a random 6-digit temporary password"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            6-Digit
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleResolveReset(req.id, req.staffName, req.accountEmail)
+                            }
+                            className="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                          >
+                            Reset Password
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDismissPasswordReset(req.id)}
+                            className="px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                        {draftErr && (
+                          <div className="text-[11px] font-medium text-rose-700">{draftErr}</div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Ward Staff Directory</h3>
@@ -841,11 +1040,19 @@ export function AdminStaffAssignmentsView({
                   const thisMonthCount = countStaffMonthTasks(member.id, currentYear, currentMonth);
                   const yearSlotsCount = countStaffYearSlots(member.id, selectedYear);
                   const confirming = confirmDeleteId === member.id;
+                  const hasPendingReset = pendingResetStaffIds.has(member.id);
 
                   return (
                     <tr key={member.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{member.name}</div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-slate-900">{member.name}</span>
+                          {hasPendingReset && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                              Reset Requested
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-teal-700 font-mono">
                           {ensureHospitalAccountEmail(
                             member.email || '',
@@ -927,6 +1134,7 @@ export function AdminStaffAssignmentsView({
             </table>
           </div>
         </section>
+        </div>
       )}
 
       {/* TAB 3: ADMIN ACCOUNT & RULES */}
