@@ -95,17 +95,8 @@ export function EquipmentPrintView({
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0
-      ? meta.staffAssignments
-      : [
-          {
-            id: 'eq-staff-default',
-            staffName: meta?.staffName?.trim() || defaultInspector,
-            role: 'Staff Nurse',
-            assignedSections: 'All Medical Equipment Tables (1–9)',
-            checkedDate: meta?.date || defaultDate,
-            signature: meta?.signature || '',
-          },
-        ];
+      ? meta.staffAssignments.filter((s) => s.staffName.trim())
+      : [];
 
   // Group items into the 10 official tables (+ any custom table names)
   const tableMap = new Map<string, InventoryItem[]>();
@@ -1223,16 +1214,24 @@ function EquipmentStaffSignOffTable({
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st, idx) => (
-            <tr key={st.id} className="bg-white">
-              <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
-                {idx + 1}
-              </td>
-              <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
-                {st.staffName || '—'}
+          {staffAssignments.length > 0 ? (
+            staffAssignments.map((st, idx) => (
+              <tr key={st.id} className="bg-white">
+                <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
+                  {idx + 1}
+                </td>
+                <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
+                  {st.staffName || '—'}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr className="bg-white">
+              <td colSpan={2} className="border-t border-slate-400 px-2 py-[2px] text-slate-500">
+                No staff assigned
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
     </div>

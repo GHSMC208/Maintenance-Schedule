@@ -338,28 +338,10 @@ export function BloodTrolleyPrintView({
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0
-      ? meta.staffAssignments
-      : [
-          {
-            id: 'bt-staff-default',
-            staffName: meta?.staffName?.trim() || defaultInspector,
-            role: 'Staff Nurse',
-            assignedSections: 'All Drawers (1st – 4th Drawer)',
-            checkedDate: meta?.date || defaultDate,
-            signature: meta?.signature || '',
-          },
-        ];
+      ? meta.staffAssignments.filter((s) => s.staffName.trim())
+      : [];
 
-  const getUnitStaffAssignments = (unit: 'CCU' | 'SD'): StoreStaffAssignment[] => {
-    const otherUnit = unit === 'CCU' ? 'SD' : 'CCU';
-    const filtered = staffAssignments.filter((st) => {
-      const scope = st.assignedSections.toUpperCase();
-      const mentionsUnit = new RegExp(`\\b${unit}\\b`).test(scope);
-      const mentionsOther = new RegExp(`\\b${otherUnit}\\b`).test(scope);
-      return mentionsUnit || !mentionsOther;
-    });
-    return filtered.length > 0 ? filtered : staffAssignments;
-  };
+  const getUnitStaffAssignments = (_unit: 'CCU' | 'SD'): StoreStaffAssignment[] => staffAssignments;
 
   const hasUnitSplitItems = items.some((it) => it.unit === 'CCU' || it.unit === 'SD');
   const unitsToPrint: Array<'CCU' | 'SD'> = printScope === 'both' ? ['CCU', 'SD'] : [printScope];
@@ -668,16 +650,24 @@ function BloodTrolleyStaffSignOffTable({
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st, idx) => (
-            <tr key={st.id} className="bg-white">
-              <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
-                {idx + 1}
-              </td>
-              <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
-                {st.staffName || '—'}
+          {staffAssignments.length > 0 ? (
+            staffAssignments.map((st, idx) => (
+              <tr key={st.id} className="bg-white">
+                <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
+                  {idx + 1}
+                </td>
+                <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
+                  {st.staffName || '—'}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr className="bg-white">
+              <td colSpan={2} className="border-t border-slate-400 px-2 py-[2px] text-slate-500">
+                No staff assigned
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
     </div>

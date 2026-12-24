@@ -98,7 +98,7 @@ export function createInitialBloodTrolleyCcuItems(today: string): InventoryItem[
       expiryDate: getEarliestIsoFromExpiryText(entry.expiryText),
       expiryDisplay: entry.expiryText,
       lastCheckedDate: today,
-      lastCheckedBy: 'RN Sara Al-Mansoor',
+      lastCheckedBy: '',
       notes: '',
     };
   });
@@ -118,7 +118,7 @@ export function createInitialBloodTrolleySdItems(today: string): InventoryItem[]
     expiryDate: null,
     expiryDisplay: '',
     lastCheckedDate: today,
-    lastCheckedBy: 'RN Nadia Omar',
+    lastCheckedBy: '',
     notes: '',
   }));
 }

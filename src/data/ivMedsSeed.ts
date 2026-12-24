@@ -762,7 +762,7 @@ export function createInitialIvMedsItems(today: string): InventoryItem[] {
     batchOrSerial: entry.lot,
     expiryDate: addDaysIso(today, entry.expiryDaysOffset),
     lastCheckedDate: addDaysIso(today, -2),
-    lastCheckedBy: 'RN Sara Al-Mansoor',
+    lastCheckedBy: '',
     notes: entry.notes,
   }));
 }
@@ -783,32 +783,7 @@ export function createInitialIvMedsAuditMeta(today: string): IvMedsAuditMeta {
     month: monthName,
     year: yearStr,
     monthYear,
-    staffAssignments: [
-      {
-        id: 'ivm-stf-1',
-        staffName: 'RN Sara Al-Mansoor',
-        role: 'Charge Nurse (CCU)',
-        assignedLists: 'CAD Checklist & High-Alert Meds',
-        checkedDate: '',
-        signature: '',
-      },
-      {
-        id: 'ivm-stf-2',
-        staffName: 'RN Khalid Hassan',
-        role: 'Senior Staff Nurse',
-        assignedLists: 'Refrigerator Stock (2°C–8°C)',
-        checkedDate: '',
-        signature: '',
-      },
-      {
-        id: 'ivm-stf-3',
-        staffName: 'RN Nadia Omar',
-        role: 'Medication Nurse (SD)',
-        assignedLists: 'Stock IV Fluids',
-        checkedDate: '',
-        signature: '',
-      },
-    ],
+    staffAssignments: [],
     notes: 'Monthly scheduled check assigned to ward staff.',
   };
 }

@@ -253,17 +253,8 @@ export function ProcedureTrolleyPrintView({
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0
-      ? meta.staffAssignments
-      : [
-          {
-            id: 'pt-staff-default',
-            staffName: meta?.staffName?.trim() || defaultInspector,
-            role: 'Staff Nurse',
-            assignedSections: 'All Procedure Trolley Items (No. 1–42)',
-            checkedDate: meta?.date?.trim() || defaultDate,
-            signature: meta?.signature?.trim() || '',
-          },
-        ];
+      ? meta.staffAssignments.filter((s) => s.staffName.trim())
+      : [];
 
   const groupedRows = groupProcedureTrolleyRows(items);
 
@@ -526,16 +517,24 @@ function TrolleyStaffSignOffTable({
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st, idx) => (
-            <tr key={st.id} className="bg-white">
-              <td className="border-t border-r border-slate-400 px-2 py-[2.5px] text-center font-mono">
-                {idx + 1}
-              </td>
-              <td className="border-t border-slate-400 px-2 py-[2.5px] font-medium">
-                {st.staffName || '—'}
+          {staffAssignments.length > 0 ? (
+            staffAssignments.map((st, idx) => (
+              <tr key={st.id} className="bg-white">
+                <td className="border-t border-r border-slate-400 px-2 py-[2.5px] text-center font-mono">
+                  {idx + 1}
+                </td>
+                <td className="border-t border-slate-400 px-2 py-[2.5px] font-medium">
+                  {st.staffName || '—'}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr className="bg-white">
+              <td colSpan={2} className="border-t border-slate-400 px-2 py-[2.5px] text-slate-500">
+                No staff assigned
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
     </div>

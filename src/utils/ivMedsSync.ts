@@ -30,7 +30,7 @@ export function syncPharmacyFormItemsIntoIvMeds(
   inventory: InventoryItem[],
   forms: PharmacyFormsState,
   today: string,
-  defaultInspector = 'RN Sara Al-Mansoor'
+  defaultInspector = ''
 ): InventoryItem[] {
   const entries: FormMedEntry[] = [];
 

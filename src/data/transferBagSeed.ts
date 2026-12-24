@@ -279,7 +279,7 @@ export function createInitialTransferBagItems(today: string): InventoryItem[] {
     batchOrSerial: `SEAL-TB-${String(entry.no).padStart(2, '0')}`,
     expiryDate: entry.expiryDaysOffset !== null ? addDaysIso(today, entry.expiryDaysOffset) : null,
     lastCheckedDate: addDaysIso(today, -8),
-    lastCheckedBy: 'RN Nadia Omar',
+    lastCheckedBy: '',
     notes: entry.notes,
   }));
 }

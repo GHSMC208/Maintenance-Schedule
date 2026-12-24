@@ -13,12 +13,7 @@ import {
   createDefaultSectionPeriodMeta,
   createInitialAccessControl,
   createInitialAnnualPlanForYear,
-  createInitialBloodTrolleyStaff,
-  createInitialEquipmentStaff,
-  createInitialPrepRoomStaff,
-  createInitialProcedureTrolleyStaff,
   createInitialSectionMeta,
-  createInitialStoreStaff,
   createInitialWardData,
   MAX_STAFF_PER_TASK,
 } from '../data/initialWardData';
@@ -49,7 +44,6 @@ import {
 } from '../data/oxygenCylinderSeed';
 import {
   createInitialEnvironmentalRoundMeta,
-  createInitialEnvironmentalStaff,
   migrateLegacyEnvironmentalChecks,
   responseToResult,
 } from '../data/environmentalRoundSeed';
@@ -619,10 +613,6 @@ function hydrateIvMedsAuditMeta(
 ): IvMedsAuditMeta {
   const base = createInitialIvMedsAuditMeta(today);
   if (!raw) return base;
-  const staff =
-    Array.isArray(raw.staffAssignments) && raw.staffAssignments.length > 0
-      ? [...raw.staffAssignments]
-      : [...base.staffAssignments];
   const monthParts = (raw.monthYear || '').trim().split(/\s+/);
   const derivedYear =
     monthParts.length > 1 && /^\d{4}$/.test(monthParts[monthParts.length - 1])
@@ -639,7 +629,7 @@ function hydrateIvMedsAuditMeta(
     month,
     year,
     monthYear: combined || raw.monthYear || base.monthYear,
-    staffAssignments: staff,
+    staffAssignments: [],
     notes: raw.notes ?? base.notes,
   };
 }
@@ -654,101 +644,6 @@ function hydrateSectionMeta(
   for (const [key, val] of Object.entries(raw)) {
     if (val && typeof val === 'object') {
       const def = createDefaultSectionPeriodMeta(today);
-      let staffAssignments = val.staffAssignments;
-      if (key === 'store') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = val.staffAssignments.map((st) => ({
-            ...st,
-            assignedSections: st.assignedSections.replace(
-              /\s*-\s*GFO\s*-\s*GSS/gi,
-              ''
-            ),
-          }));
-        } else if (val.staffName || val.signature || val.date) {
-          const fallback = createInitialStoreStaff(today)[0];
-          staffAssignments = [
-            {
-              ...fallback,
-              staffName: val.staffName ?? fallback.staffName,
-              signature: val.signature ?? '',
-              checkedDate: val.date ?? fallback.checkedDate,
-            },
-          ];
-        } else {
-          staffAssignments = createInitialStoreStaff(today);
-        }
-      } else if (key === 'procedure-trolley') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = [...val.staffAssignments];
-        } else if (val.staffName || val.signature || val.date) {
-          const fallback = createInitialProcedureTrolleyStaff(today)[0];
-          staffAssignments = [
-            {
-              ...fallback,
-              staffName: val.staffName ?? fallback.staffName,
-              signature: val.signature ?? '',
-              checkedDate: val.date ?? fallback.checkedDate,
-            },
-          ];
-        } else {
-          staffAssignments = createInitialProcedureTrolleyStaff(today);
-        }
-      } else if (key === 'prep-room') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = [...val.staffAssignments];
-        } else if (val.staffName && val.staffName !== createInitialPrepRoomStaff(today)[0].staffName) {
-          const defaults = createInitialPrepRoomStaff(today);
-          staffAssignments = [
-            {
-              ...defaults[0],
-              staffName: val.staffName,
-              signature: val.signature ?? '',
-              checkedDate: val.date ?? defaults[0].checkedDate,
-            },
-            ...defaults.slice(1),
-          ];
-        } else {
-          staffAssignments = createInitialPrepRoomStaff(today);
-        }
-      } else if (key === 'blood-trolley') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = [...val.staffAssignments];
-        } else if (val.staffName || val.signature || val.date) {
-          const fallback = createInitialBloodTrolleyStaff(today)[0];
-          staffAssignments = [
-            {
-              ...fallback,
-              staffName: val.staffName ?? fallback.staffName,
-              signature: val.signature ?? '',
-              checkedDate: val.date ?? fallback.checkedDate,
-            },
-          ];
-        } else {
-          staffAssignments = createInitialBloodTrolleyStaff(today);
-        }
-      } else if (key === 'equipment') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = [...val.staffAssignments];
-        } else if (val.staffName || val.signature || val.date) {
-          const fallback = createInitialEquipmentStaff(today)[0];
-          staffAssignments = [
-            {
-              ...fallback,
-              staffName: val.staffName ?? fallback.staffName,
-              signature: val.signature ?? '',
-              checkedDate: val.date ?? fallback.checkedDate,
-            },
-          ];
-        } else {
-          staffAssignments = createInitialEquipmentStaff(today);
-        }
-      } else if (key === 'environmental') {
-        if (Array.isArray(val.staffAssignments) && val.staffAssignments.length > 0) {
-          staffAssignments = [...val.staffAssignments];
-        } else {
-          staffAssignments = createInitialEnvironmentalStaff(today);
-        }
-      }
       merged[key] = {
         wardNumber:
           key === 'blood-trolley'
@@ -758,14 +653,14 @@ function hydrateSectionMeta(
             : val.wardNumber ?? def.wardNumber,
         month: val.month ?? def.month,
         year: val.year ?? def.year,
-        staffName: val.staffName,
-        signature: val.signature,
+        staffName: '',
+        signature: '',
         date: val.date,
         comments:
           key === 'prep-room'
             ? val.comments ?? DEFAULT_PREP_ROOM_CCU_COMMENTS
             : val.comments,
-        staffAssignments,
+        staffAssignments: [],
       };
     }
   }
@@ -789,10 +684,160 @@ function hydrateEnvironmentalRoundMeta(
     followUpTableHeader: raw.followUpTableHeader ?? base.followUpTableHeader,
     followUpRows: Array.isArray(raw.followUpRows) ? raw.followUpRows : base.followUpRows,
     followUpFooterNote: raw.followUpFooterNote ?? base.followUpFooterNote,
-    staffAssignments:
-      Array.isArray(raw.staffAssignments) && raw.staffAssignments.length > 0
-        ? raw.staffAssignments
-        : base.staffAssignments,
+    staffAssignments: [],
+  };
+}
+
+function syncAssignedStaffFromAnnualPlan(store: WardStoreData): WardStoreData {
+  const today = getTodayIso();
+  const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+  const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
+  const accessControl = store.accessControl || createInitialAccessControl();
+  const activeStaffMap = new Map(
+    accessControl.staffMembers
+      .filter((member) => member.status === 'active')
+      .map((member) => [member.id, member])
+  );
+  const monthPlan = accessControl.annualPlan?.[currentYear]?.[currentMonth] || {};
+
+  const getAssignedMembers = (moduleKey: string) => {
+    const rawIds = Array.isArray(monthPlan[moduleKey]) ? monthPlan[moduleKey] : [];
+    const seen = new Set<string>();
+    const members: typeof accessControl.staffMembers = [];
+    for (const id of rawIds) {
+      if (seen.has(id)) continue;
+      const member = activeStaffMap.get(id);
+      if (member) {
+        seen.add(id);
+        members.push(member);
+      }
+      if (members.length >= MAX_STAFF_PER_TASK) break;
+    }
+    return members;
+  };
+
+  const toSectionAssignments = (moduleKey: string) =>
+    getAssignedMembers(moduleKey).map((member) => ({
+      id: `${moduleKey}-${member.id}`,
+      staffName: member.name,
+      role: '',
+      assignedSections: '',
+      checkedDate: '',
+      signature: '',
+    }));
+
+  const categories = [...CORE_CATEGORIES, ...(store.customCategories || [])];
+  const nextSectionMeta: Record<string, SectionPeriodMeta> = {
+    ...(store.sectionMeta || createInitialSectionMeta(today)),
+  };
+
+  for (const cat of categories) {
+    if (cat.id === 'iv-meds') continue;
+    const moduleKey = `inv:${cat.id}`;
+    const staffAssignments = toSectionAssignments(moduleKey);
+    const existing = nextSectionMeta[cat.id] || createDefaultSectionPeriodMeta(today);
+    nextSectionMeta[cat.id] = {
+      ...existing,
+      staffName: staffAssignments.map((s) => s.staffName).join(', '),
+      signature: '',
+      staffAssignments,
+    };
+  }
+
+  const envStaffAssignments = toSectionAssignments('environmental');
+  const existingEnvSection = nextSectionMeta.environmental || createDefaultSectionPeriodMeta(today);
+  nextSectionMeta.environmental = {
+    ...existingEnvSection,
+    staffName: envStaffAssignments.map((s) => s.staffName).join(', '),
+    signature: '',
+    staffAssignments: envStaffAssignments,
+  };
+
+  const ivMembers = getAssignedMembers('inv:iv-meds');
+  const baseIvMeta = store.ivMedsAuditMeta || createInitialIvMedsAuditMeta(today);
+  const nextIvMedsAuditMeta: IvMedsAuditMeta = {
+    ...baseIvMeta,
+    staffAssignments: ivMembers.map((member) => ({
+      id: `ivm-${member.id}`,
+      staffName: member.name,
+      role: '',
+      assignedLists: '',
+      checkedDate: '',
+      signature: '',
+    })),
+  };
+
+  const baseEnvMeta = store.environmentalRoundMeta || createInitialEnvironmentalRoundMeta(today);
+  const nextEnvironmentalRoundMeta: EnvironmentalRoundMeta = {
+    ...baseEnvMeta,
+    staffAssignments: envStaffAssignments,
+  };
+
+  const transferBagStaffNames = getAssignedMembers('inv:transfer-bag')
+    .map((m) => m.name)
+    .join(', ');
+  const baseTransferMeta = store.transferBagMeta || createInitialTransferBagMeta(today);
+  const nextTransferBagMeta = {
+    ...baseTransferMeta,
+    checkedBy: transferBagStaffNames,
+  };
+
+  const LEGACY_SUGGESTED_NAMES = new Set([
+    'RN Sara Al-Mansoor',
+    'RN Nadia Omar',
+    'RN Khalid Hassan',
+    'RN Tariq Youssef',
+    'RN Fatima Al-Doseri',
+  ]);
+
+  const assignedNamesByCategory = new Map<string, Set<string>>();
+  const primaryAssignedByCategory = new Map<string, string>();
+  for (const cat of categories) {
+    const members = getAssignedMembers(`inv:${cat.id}`);
+    assignedNamesByCategory.set(
+      cat.id,
+      new Set(members.map((m) => m.name))
+    );
+    primaryAssignedByCategory.set(cat.id, members[0]?.name || '');
+  }
+
+  let inventoryChanged = false;
+  const nextInventory = store.inventory.map((item) => {
+    const checker = (item.lastCheckedBy || '').trim();
+    if (!checker || !LEGACY_SUGGESTED_NAMES.has(checker)) return item;
+    const assignedSet = assignedNamesByCategory.get(item.categoryId);
+    if (assignedSet?.has(checker)) return item;
+    inventoryChanged = true;
+    return {
+      ...item,
+      lastCheckedBy: primaryAssignedByCategory.get(item.categoryId) || '',
+    };
+  });
+
+  const envAssignedMembers = getAssignedMembers('environmental');
+  const envAssignedSet = new Set(envAssignedMembers.map((m) => m.name));
+  const envPrimaryAssigned = envAssignedMembers[0]?.name || '';
+  let envChecksChanged = false;
+  const nextEnvironmentalChecks = (store.environmentalChecks || []).map((chk) => {
+    const insp = (chk.inspector || '').trim();
+    if (!insp || !LEGACY_SUGGESTED_NAMES.has(insp) || envAssignedSet.has(insp)) {
+      return chk;
+    }
+    envChecksChanged = true;
+    return {
+      ...chk,
+      inspector: envPrimaryAssigned,
+    };
+  });
+
+  return {
+    ...store,
+    ...(inventoryChanged ? { inventory: nextInventory } : {}),
+    ...(envChecksChanged ? { environmentalChecks: nextEnvironmentalChecks } : {}),
+    sectionMeta: nextSectionMeta,
+    ivMedsAuditMeta: nextIvMedsAuditMeta,
+    environmentalRoundMeta: nextEnvironmentalRoundMeta,
+    transferBagMeta: nextTransferBagMeta,
   };
 }
 
@@ -896,9 +941,10 @@ function hydrateParsedStore(
     ivMedsAuditMeta: hydrateIvMedsAuditMeta(parsed.ivMedsAuditMeta, today),
     sectionMeta: hydrateSectionMeta(parsed.sectionMeta, today),
   };
+  const syncedWithPlan = syncAssignedStaffFromAnnualPlan(hydratedBase);
   return {
-    ...hydratedBase,
-    ...hydrateAndPruneHistory(hydratedBase, today),
+    ...syncedWithPlan,
+    ...hydrateAndPruneHistory(syncedWithPlan, today),
   };
 }
 
@@ -921,11 +967,11 @@ function loadInitialStore(): WardStoreData {
     initialFresh.defaultInspector,
     todayFresh
   );
-  return {
+  return syncAssignedStaffFromAnnualPlan({
     ...initialFresh,
     equipmentMaintenanceLogs: syncedFresh.equipmentLogs,
     maintenanceTickets: syncedFresh.maintenanceTickets,
-  };
+  });
 }
 
 function serializeStoreForPersistence(store: WardStoreData): string {
@@ -1061,7 +1107,12 @@ export function useWardStore() {
           ? (updater as (p: WardStoreData) => WardStoreData)(prev)
           : updater;
       if (candidate === prev) return;
-      const finalized = refreshCurrentMonthSnapshotIfNeeded(prev, candidate);
+      const withSyncedStaff =
+        candidate.accessControl !== prev.accessControl ||
+        candidate.customCategories !== prev.customCategories
+          ? syncAssignedStaffFromAnnualPlan(candidate)
+          : candidate;
+      const finalized = refreshCurrentMonthSnapshotIfNeeded(prev, withSyncedStaff);
       dataRef.current = finalized;
       persistStoreNow(finalized, true);
       setRawData(finalized);

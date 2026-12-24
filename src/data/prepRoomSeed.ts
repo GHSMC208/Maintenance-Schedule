@@ -111,7 +111,7 @@ export function createInitialPrepRoomItems(today: string): InventoryItem[] {
       expiryDate: getEarliestIsoFromExpiryText(entry.expiryText),
       expiryDisplay: entry.expiryText,
       lastCheckedDate: today,
-      lastCheckedBy: entry.unit === 'CCU' ? 'RN Sara Al-Mansoor' : 'RN Nadia Omar',
+      lastCheckedBy: '',
       notes: '',
     };
   });

@@ -303,11 +303,10 @@ export function StoreChecklistPrintView({
 
   const staffAssignments: StoreStaffAssignment[] | undefined =
     meta?.staffAssignments && meta.staffAssignments.length > 0
-      ? meta.staffAssignments
+      ? meta.staffAssignments.filter((s) => s.staffName.trim())
       : undefined;
   const primaryStaff = staffAssignments?.[0];
-  const singleStaffName =
-    primaryStaff?.staffName?.trim() || meta?.staffName?.trim() || defaultInspector;
+  const singleStaffName = primaryStaff?.staffName?.trim() || meta?.staffName?.trim() || '—';
   const singleSignature = primaryStaff?.signature?.trim() || meta?.signature?.trim() || '';
   const singleDate = primaryStaff?.checkedDate?.trim() || meta?.date?.trim() || defaultDate;
 

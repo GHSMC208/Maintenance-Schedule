@@ -399,16 +399,24 @@ export function EnvironmentalRoundPrintView({
                         </tr>
                       </thead>
                       <tbody>
-                        {meta.staffAssignments.map((st, sIdx) => (
-                          <tr key={st.id}>
-                            <td className="border border-black px-2 py-1 text-center font-mono">
-                              {sIdx + 1}
-                            </td>
-                            <td className="border border-black px-2 py-1 font-semibold">
-                              {st.staffName || '—'}
+                        {meta.staffAssignments.length > 0 ? (
+                          meta.staffAssignments.map((st, sIdx) => (
+                            <tr key={st.id}>
+                              <td className="border border-black px-2 py-1 text-center font-mono">
+                                {sIdx + 1}
+                              </td>
+                              <td className="border border-black px-2 py-1 font-semibold">
+                                {st.staffName || '—'}
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={2} className="border border-black px-2 py-1 text-slate-500">
+                              No staff assigned
                             </td>
                           </tr>
-                        ))}
+                        )}
                       </tbody>
                     </table>
                   </div>

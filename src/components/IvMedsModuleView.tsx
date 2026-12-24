@@ -21,7 +21,6 @@ import type {
   InventoryItem,
   IvMedsAuditMeta,
   IvMedsGroupId,
-  IvMedsStaffAssignment,
   ScheduleTask,
 } from '../types/ward';
 import {
@@ -40,6 +39,7 @@ interface IvMedsModuleViewProps {
   monthlyTask?: ScheduleTask;
   wardName: string;
   defaultInspector: string;
+  assignedStaffNames?: string[];
   onAddItem: (item: Omit<InventoryItem, 'id'>) => void;
   onUpdateItem: (itemId: string, patch: Partial<InventoryItem>) => void;
   onDeleteItem: (itemId: string) => void;
@@ -62,6 +62,7 @@ export function IvMedsModuleView({
   monthlyTask,
   wardName,
   defaultInspector,
+  assignedStaffNames,
   onAddItem,
   onUpdateItem,
   onDeleteItem,
@@ -151,9 +152,29 @@ export function IvMedsModuleView({
     return map;
   }, [categoryItems, today]);
 
-  const assignedStaffReadyCount = auditMeta.staffAssignments.filter(
-    (s) => s.staffName.trim() !== ''
-  ).length;
+  const effectiveAssignedStaffNames = useMemo(() => {
+    if (assignedStaffNames !== undefined) {
+      return assignedStaffNames.map((n) => n.trim()).filter(Boolean);
+    }
+    return auditMeta.staffAssignments.map((s) => s.staffName.trim()).filter(Boolean);
+  }, [assignedStaffNames, auditMeta.staffAssignments]);
+
+  const printableAuditMeta: IvMedsAuditMeta = useMemo(
+    () => ({
+      ...auditMeta,
+      staffAssignments: effectiveAssignedStaffNames.map((name, idx) => ({
+        id: `ivm-assigned-${idx + 1}`,
+        staffName: name,
+        role: '',
+        assignedLists: '',
+        checkedDate: '',
+        signature: '',
+      })),
+    }),
+    [auditMeta, effectiveAssignedStaffNames]
+  );
+
+  const assignedStaffReadyCount = effectiveAssignedStaffNames.length;
 
   const taskDueState = monthlyTask ? getTaskDueState(monthlyTask, today) : null;
 
@@ -227,47 +248,9 @@ export function IvMedsModuleView({
     setShowModal(false);
   };
 
-  const updateStaffField = (
-    idx: number,
-    field: keyof Omit<IvMedsStaffAssignment, 'id'>,
-    val: string
-  ) => {
-    if (!canEdit) return;
-    const next = auditMeta.staffAssignments.map((s, i) =>
-      i === idx ? { ...s, [field]: val } : s
-    );
-    onUpdateAuditMeta({ staffAssignments: next });
-  };
-
-  const addStaffRow = () => {
-    if (!canEdit) return;
-    const next: IvMedsStaffAssignment[] = [
-      ...auditMeta.staffAssignments,
-      {
-        id: `ivm-stf-${Date.now().toString(36)}`,
-        staffName: '',
-        role: 'Ward Nurse',
-        assignedLists: '',
-        checkedDate: '',
-        signature: '',
-      },
-    ];
-    onUpdateAuditMeta({ staffAssignments: next });
-  };
-
-  const removeStaffRow = (idx: number) => {
-    if (!canEdit) return;
-    if (auditMeta.staffAssignments.length <= 1) return;
-    onUpdateAuditMeta({
-      staffAssignments: auditMeta.staffAssignments.filter((_, i) => i !== idx),
-    });
-  };
-
   const handleCompleteMonthlyAudit = () => {
     if (!canEdit || !monthlyTask || !onCompleteMonthlyTask) return;
-    const names = auditMeta.staffAssignments
-      .map((s) => s.staffName.trim())
-      .filter(Boolean);
+    const names = effectiveAssignedStaffNames;
     const inspectorLabel =
       names.length > 0 ? names.join(', ') : defaultInspector;
     onCompleteMonthlyTask(
@@ -333,7 +316,7 @@ export function IvMedsModuleView({
             <div>
               <div className="text-[11px] font-medium text-slate-500">Assigned Staff</div>
               <div className="text-xl font-semibold font-mono tabular-nums text-teal-800">
-                {auditMeta.staffAssignments.length}
+                {assignedStaffReadyCount}
               </div>
             </div>
           </div>
@@ -424,8 +407,7 @@ export function IvMedsModuleView({
                   Monthly Scheduled Staff Assignment
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Assigned team ({assignedStaffReadyCount} named /{' '}
-                  {auditMeta.staffAssignments.length} slots) &middot;{' '}
+                  {assignedStaffReadyCount} Assigned &middot;{' '}
                   {monthlyTask && taskDueState
                     ? `Monthly Schedule: ${taskDueState.label} (${formatShortDate(monthlyTask.dueDate)})`
                     : 'Monthly Recurring Task'}
@@ -433,32 +415,22 @@ export function IvMedsModuleView({
               </div>
             </div>
 
-            {canEdit && (
+            {canEdit && monthlyTask && onCompleteMonthlyTask && (
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={addStaffRow}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
+                  onClick={handleCompleteMonthlyAudit}
+                  disabled={assignedStaffReadyCount < 1}
+                  title={
+                    assignedStaffReadyCount < 1
+                      ? 'Assign at least 1 staff name in the monthly plan before completing monthly audit'
+                      : 'Mark monthly audit completed and advance next due date by 1 month'
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-45 disabled:pointer-events-none rounded-md transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Staff
+                  <CalendarCheck className="w-3.5 h-3.5" />
+                  Complete Monthly Audit
                 </button>
-                {monthlyTask && onCompleteMonthlyTask && (
-                  <button
-                    type="button"
-                    onClick={handleCompleteMonthlyAudit}
-                    disabled={assignedStaffReadyCount < 1}
-                    title={
-                      assignedStaffReadyCount < 1
-                        ? 'Assign at least 1 staff name before completing monthly audit'
-                        : 'Mark monthly audit completed and advance next due date by 1 month'
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-45 disabled:pointer-events-none rounded-md transition-colors cursor-pointer"
-                  >
-                    <CalendarCheck className="w-3.5 h-3.5" />
-                    Complete Monthly Audit
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -516,45 +488,25 @@ export function IvMedsModuleView({
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-medium text-slate-600">
                   <th className="py-2 px-2.5 w-10 text-center">#</th>
                   <th className="py-2 px-2.5">Assigned Staff Name</th>
-                  {canEdit && (
-                    <th className="py-2 px-2 w-10 text-center">
-                      <span className="sr-only">Remove</span>
-                    </th>
-                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {auditMeta.staffAssignments.map((st, idx) => (
-                  <tr key={st.id} className="hover:bg-slate-50/70">
-                    <td className="p-1.5 text-center font-mono text-slate-500">{idx + 1}</td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.staffName}
-                        onChange={(e) => updateStaffField(idx, 'staffName', e.target.value)}
-                        placeholder={`Staff ${idx + 1} full name`}
-                        className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    {canEdit && (
-                      <td className="p-1.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeStaffRow(idx)}
-                          disabled={auditMeta.staffAssignments.length <= 1}
-                          title={
-                            auditMeta.staffAssignments.length <= 1
-                              ? 'At least 1 assigned staff required'
-                              : 'Remove staff member'
-                          }
-                          className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:pointer-events-none rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                {effectiveAssignedStaffNames.length > 0 ? (
+                  effectiveAssignedStaffNames.map((name, idx) => (
+                    <tr key={`ivm-assigned-row-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="py-2 px-2.5 text-center font-mono text-slate-500">
+                        {idx + 1}
                       </td>
-                    )}
+                      <td className="py-2 px-2.5 font-medium text-slate-800">{name}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2} className="py-3 px-3 text-xs text-slate-500">
+                      No staff assigned for this month.
+                    </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -813,7 +765,7 @@ export function IvMedsModuleView({
       >
         <IvMedsPrintView
           items={categoryItems}
-          auditMeta={auditMeta}
+          auditMeta={printableAuditMeta}
           wardName={wardName}
           printScope={printScope}
           monthlyTask={monthlyTask}

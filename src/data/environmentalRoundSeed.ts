@@ -741,27 +741,8 @@ export function responseToResult(response?: EnvironmentalResponse): RoundCheckRe
   return response === 'no' ? 'action-needed' : 'pass';
 }
 
-export function createInitialEnvironmentalStaff(today: string): StoreStaffAssignment[] {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'env-staff-1',
-      staffName: 'RN Sara Al-Mansoor',
-      role: 'Safety Champion RN',
-      assignedSections: 'Patient Safety, Fire Safety & Infection Control',
-      checkedDate: slashDate,
-      signature: '',
-    },
-    {
-      id: 'env-staff-2',
-      staffName: 'RN Khalid Hassan',
-      role: 'Charge Nurse / Fire & Utility Lead',
-      assignedSections: 'Safe Environment, HazMat, Utilities & Security',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialEnvironmentalStaff(_today: string): StoreStaffAssignment[] {
+  return [];
 }
 
 export function createInitialFollowUpRows(): EnvironmentalFollowUpRow[] {
@@ -868,7 +849,7 @@ export function createInitialEnvironmentalChecks(today: string): EnvironmentalCh
         result: responseToResult(q.defaultResponse),
         measuredValue: q.defaultResponse.toUpperCase(),
         lastCheckedDate: today,
-        inspector: 'RN Sara Al-Mansoor',
+        inspector: '',
         notes: '',
       });
     }

@@ -1185,6 +1185,7 @@ export default function App() {
                 monthlyTask={data.tasks.find((t) => t.id === 'tsk-08')}
                 wardName={data.wardName}
                 defaultInspector={effectiveInspector}
+                assignedStaffNames={currentModuleAssignedStaff.map((s) => s.name)}
                 permission={getInventoryPermission('iv-meds')}
                 onAddItem={addInventoryItem}
                 onUpdateItem={updateInventoryItem}
@@ -1203,6 +1204,7 @@ export default function App() {
                 items={data.inventory}
                 wardName={data.wardName}
                 defaultInspector={effectiveInspector}
+                assignedStaffNames={currentModuleAssignedStaff.map((s) => s.name)}
                 permission={getInventoryPermission(activeCategory.id)}
                 transferBagMeta={data.transferBagMeta}
                 onUpdateTransferBagMeta={updateTransferBagMeta}
@@ -1234,6 +1236,7 @@ export default function App() {
                 checks={data.environmentalChecks}
                 maintenanceTickets={data.maintenanceTickets}
                 defaultInspector={effectiveInspector}
+                assignedStaffNames={currentModuleAssignedStaff.map((s) => s.name)}
                 roundMeta={data.environmentalRoundMeta}
                 permission={getTaskPermission('environmental')}
                 onUpdateRoundMeta={updateEnvironmentalRoundMeta}

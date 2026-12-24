@@ -10,7 +10,6 @@ import {
   Printer,
   Search,
   Trash2,
-  UserPlus,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -28,7 +27,6 @@ import type {
   EnvironmentalRoundMeta,
   MaintenanceTicket,
   RoundCheckResult,
-  StoreStaffAssignment,
   TaskFrequency,
 } from '../types/ward';
 import { getTodayIso } from '../utils/dateUtils';
@@ -39,6 +37,7 @@ interface EnvironmentalRoundViewProps {
   checks: EnvironmentalCheckItem[];
   maintenanceTickets?: MaintenanceTicket[];
   defaultInspector: string;
+  assignedStaffNames?: string[];
   roundMeta?: EnvironmentalRoundMeta;
   onUpdateRoundMeta: (patch: Partial<EnvironmentalRoundMeta>) => void;
   onSetResponse: (
@@ -73,6 +72,7 @@ export function EnvironmentalRoundView({
   checks,
   maintenanceTickets = [],
   defaultInspector,
+  assignedStaffNames,
   roundMeta,
   onUpdateRoundMeta,
   onSetResponse,
@@ -125,9 +125,26 @@ export function EnvironmentalRoundView({
     return { total: checks.length, yes, na, no, pendingFollowUps };
   }, [checks, meta.followUpRows]);
 
-  const activeStaffNames = useMemo(
-    () => meta.staffAssignments.map((s) => s.staffName.trim()).filter(Boolean),
-    [meta.staffAssignments]
+  const activeStaffNames = useMemo(() => {
+    if (assignedStaffNames !== undefined) {
+      return assignedStaffNames.map((n) => n.trim()).filter(Boolean);
+    }
+    return meta.staffAssignments.map((s) => s.staffName.trim()).filter(Boolean);
+  }, [assignedStaffNames, meta.staffAssignments]);
+
+  const printableMeta = useMemo<EnvironmentalRoundMeta>(
+    () => ({
+      ...meta,
+      staffAssignments: activeStaffNames.map((name, idx) => ({
+        id: `env-assigned-${idx + 1}`,
+        staffName: name,
+        role: '',
+        assignedSections: '',
+        checkedDate: '',
+        signature: '',
+      })),
+    }),
+    [meta, activeStaffNames]
   );
 
   const filteredGroups = useMemo(() => {
@@ -179,39 +196,6 @@ export function EnvironmentalRoundView({
       return true;
     });
   }, [customChecks, domainFilter, responseFilter, searchQuery]);
-
-  // --- Staff Assignment Handlers ---
-  const handleAddStaff = () => {
-    if (!canEdit) return;
-    const [y, m, d] = today.split('-');
-    const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-    const next: StoreStaffAssignment = {
-      id: `env-staff-${Date.now().toString(36)}`,
-      staffName: '',
-      role: 'Staff Nurse / Surveyor',
-      assignedSections: 'Environmental & Fire Safety Round',
-      checkedDate: slashDate,
-      signature: '',
-    };
-    onUpdateRoundMeta({ staffAssignments: [...meta.staffAssignments, next] });
-  };
-
-  const handleUpdateStaff = (id: string, patch: Partial<StoreStaffAssignment>) => {
-    if (!canEdit) return;
-    onUpdateRoundMeta({
-      staffAssignments: meta.staffAssignments.map((st) =>
-        st.id === id ? { ...st, ...patch } : st
-      ),
-    });
-  };
-
-  const handleRemoveStaff = (id: string) => {
-    if (!canEdit) return;
-    if (meta.staffAssignments.length <= 1) return;
-    onUpdateRoundMeta({
-      staffAssignments: meta.staffAssignments.filter((st) => st.id !== id),
-    });
-  };
 
   // --- Work Order Follow-Up Handlers ---
   const handleAddFollowUpRow = (prefillIssue = '') => {
@@ -470,84 +454,57 @@ export function EnvironmentalRoundView({
 
       {/* Print Sheet (Shown in Print Preview AND always active during @media print) */}
       <div className={viewMode === 'print' ? 'block' : 'hidden print:block'}>
-        <EnvironmentalRoundPrintView checks={checks} meta={meta} />
+        <EnvironmentalRoundPrintView checks={checks} meta={printableMeta} />
       </div>
 
       {/* Interactive Editor Workspace */}
       {viewMode === 'edit' && (
         <div className="no-print space-y-5">
-          {/* Assigned Survey Team Card (Multi-Staff Support) */}
-          <ReadOnlySurface readOnly={!canEdit}>
+          {/* Assigned Survey Team Card — Shows ONLY Monthly Assigned Staff Names */}
           <section className="bg-white border border-slate-200 rounded-lg p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-teal-700" />
-                <div>
+                <div className="flex items-center gap-2">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Assigned Survey Team (More Than One Staff Supported)
+                    Assigned Staff (Environmental &amp; Fire Round)
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    All assigned team members appear on &ldquo;Surveyed by (team members names)&rdquo;
-                    and in the official sign-off table on the printout.
-                  </p>
+                  <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                    {activeStaffNames.length} Assigned
+                  </span>
                 </div>
               </div>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={handleAddStaff}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Add Assigned Staff
-                </button>
-              )}
             </div>
 
             <div className="overflow-x-auto border border-slate-200 rounded-md">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-left text-slate-600">
-                    <th className="py-2 px-3 w-10">#</th>
+                    <th className="py-2 px-3 w-10 text-center">#</th>
                     <th className="py-2 px-3">Assigned Staff Name</th>
-                    {canEdit && <th className="py-2 px-2 w-10" />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {meta.staffAssignments.map((st, idx) => (
-                    <tr key={st.id} className="hover:bg-slate-50/50">
-                      <td className="py-2 px-3 font-mono text-slate-500">{idx + 1}</td>
-                      <td className="py-1.5 px-2">
-                        <input
-                          type="text"
-                          value={st.staffName}
-                          onChange={(e) =>
-                            handleUpdateStaff(st.id, { staffName: e.target.value })
-                          }
-                          placeholder="Full name"
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      {canEdit && (
-                        <td className="py-1.5 px-2 text-center">
-                          <button
-                            type="button"
-                            disabled={meta.staffAssignments.length <= 1}
-                            onClick={() => handleRemoveStaff(st.id)}
-                            title="Remove staff member"
-                            className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                  {activeStaffNames.length > 0 ? (
+                    activeStaffNames.map((name, idx) => (
+                      <tr key={`env-assigned-row-${idx}`} className="hover:bg-slate-50/50">
+                        <td className="py-2 px-3 text-center font-mono text-slate-500">
+                          {idx + 1}
                         </td>
-                      )}
+                        <td className="py-2 px-3 font-medium text-slate-800">{name}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={2} className="py-3 px-3 text-xs text-slate-500">
+                        No staff assigned for this month.
+                      </td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
           </section>
-          </ReadOnlySurface>
 
           {/* Filter & Search Toolbar */}
           <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-3">

@@ -87,29 +87,15 @@ export function PrepRoomPrintView({
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0
-      ? meta.staffAssignments
-      : [
-          {
-            id: 'pr-staff-default',
-            staffName: meta?.staffName?.trim() || defaultInspector,
-            role: 'Staff Nurse',
-            assignedSections: 'Preparation Room (CCU & SD)',
-            checkedDate: meta?.date || defaultDate,
-            signature: meta?.signature || '',
-          },
-        ];
+      ? meta.staffAssignments.filter((s) => s.staffName.trim())
+      : [];
 
-  const getUnitStaffLabel = (unit: 'CCU' | 'SD'): string => {
+  const getUnitStaffLabel = (_unit: 'CCU' | 'SD'): string => {
     const active = staffAssignments.filter((s) => s.staffName.trim());
-    const unitMatched = active.filter((s) => {
-      const scope = s.assignedSections.toUpperCase();
-      return new RegExp(`\\b${unit}\\b`).test(scope);
-    });
-    const source = unitMatched.length > 0 ? unitMatched : active;
-    if (source.length > 0) {
-      return source.map((s) => s.staffName.trim()).join(', ');
+    if (active.length > 0) {
+      return active.map((s) => s.staffName.trim()).join(', ');
     }
-    return meta?.staffName?.trim() || defaultInspector;
+    return '—';
   };
 
   const ccuItems: NumberedPrepItem[] = items
@@ -451,16 +437,24 @@ function PrepRoomStaffSignOffTable({
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st, idx) => (
-            <tr key={st.id} className="bg-white">
-              <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
-                {idx + 1}
-              </td>
-              <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
-                {st.staffName || '—'}
+          {staffAssignments.length > 0 ? (
+            staffAssignments.map((st, idx) => (
+              <tr key={st.id} className="bg-white">
+                <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center font-mono">
+                  {idx + 1}
+                </td>
+                <td className="border-t border-slate-400 px-2 py-[2px] font-medium">
+                  {st.staffName || '—'}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr className="bg-white">
+              <td colSpan={2} className="border-t border-slate-400 px-2 py-[2px] text-slate-500">
+                No staff assigned
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
     </div>

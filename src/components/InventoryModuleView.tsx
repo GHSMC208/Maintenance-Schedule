@@ -80,6 +80,7 @@ interface InventoryModuleViewProps {
   items: InventoryItem[];
   wardName?: string;
   defaultInspector: string;
+  assignedStaffNames?: string[];
   transferBagMeta?: TransferBagChecklistMeta;
   onUpdateTransferBagMeta?: (patch: Partial<TransferBagChecklistMeta>) => void;
   sectionMeta?: SectionPeriodMeta;
@@ -122,6 +123,7 @@ export function InventoryModuleView({
   items,
   wardName = '',
   defaultInspector,
+  assignedStaffNames,
   transferBagMeta,
   onUpdateTransferBagMeta,
   sectionMeta,
@@ -532,112 +534,49 @@ export function InventoryModuleView({
     setCollapsedEquipmentTables(next);
   };
 
-  const sectionStaffAssignments: StoreStaffAssignment[] = useMemo(() => {
-    if (sectionMeta?.staffAssignments && sectionMeta.staffAssignments.length > 0) {
-      return sectionMeta.staffAssignments;
+  const effectiveAssignedStaffNames: string[] = useMemo(() => {
+    if (assignedStaffNames !== undefined) {
+      return assignedStaffNames.map((n) => n.trim()).filter(Boolean);
     }
-    const [y, m, d] = today.split('-');
-    const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-    return [
-      {
-        id: isProcedureTrolley
-          ? 'pt-staff-1'
-          : isPrepRoom
-            ? 'pr-staff-1'
-            : isBloodTrolley
-              ? 'bt-staff-1'
-              : isEquipmentModule
-                ? 'eq-staff-1'
-                : 'st-staff-1',
-        staffName: sectionMeta?.staffName ?? defaultInspector,
-        role: isProcedureTrolley
-          ? 'Staff Nurse / Trolley Lead'
-          : isPrepRoom
-            ? 'Staff Nurse / CCU & SD Lead'
-            : isBloodTrolley
-              ? 'Staff Nurse / Trolley Lead'
-              : isEquipmentModule
-                ? 'Staff Nurse / Equipment Lead'
-                : 'Staff Nurse / Store Lead',
-        assignedSections: isProcedureTrolley
-          ? 'All Procedure Trolley Items (No. 1–42)'
-          : isPrepRoom
-            ? 'CCU & SD Preparation Room Checklists'
-            : isBloodTrolley
-              ? 'All Drawers (1st – 4th Drawer)'
-              : isEquipmentModule
-                ? 'All Medical Equipment Tables (1–9)'
-                : 'All Store Categories',
-        checkedDate: sectionMeta?.date || slashDate,
-        signature: sectionMeta?.signature || '',
-      },
-    ];
-  }, [
-    sectionMeta,
-    defaultInspector,
-    today,
-    isProcedureTrolley,
-    isPrepRoom,
-    isBloodTrolley,
-    isEquipmentModule,
-  ]);
+    return (sectionMeta?.staffAssignments || [])
+      .map((s) => s.staffName.trim())
+      .filter(Boolean);
+  }, [assignedStaffNames, sectionMeta]);
 
-  const syncSectionStaffList = (nextList: StoreStaffAssignment[]) => {
-    if (!canEdit || !onUpdateSectionMeta) return;
-    const first = nextList[0];
-    onUpdateSectionMeta({
-      staffAssignments: nextList,
-      staffName: first?.staffName || '',
-      signature: first?.signature || '',
-      date: first?.checkedDate || '',
-    });
-  };
-
-  const updateSectionStaffField = (
-    idx: number,
-    field: keyof StoreStaffAssignment,
-    val: string
-  ) => {
-    if (!canEdit) return;
-    const next = sectionStaffAssignments.map((st, i) =>
-      i === idx ? { ...st, [field]: val } : st
-    );
-    syncSectionStaffList(next);
-  };
-
-  const addSectionStaffRow = () => {
-    if (!canEdit) return;
-    const [y, m, d] = today.split('-');
-    const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-    const next: StoreStaffAssignment[] = [
-      ...sectionStaffAssignments,
-      {
-        id: `${
-          isProcedureTrolley
-            ? 'pt'
-            : isPrepRoom
-              ? 'pr'
-              : isBloodTrolley
-                ? 'bt'
-                : isEquipmentModule
-                  ? 'eq'
-                  : 'st'
-        }-staff-${Date.now().toString(36)}`,
-        staffName: '',
-        role: 'Staff Nurse',
+  const sectionStaffAssignments: StoreStaffAssignment[] = useMemo(
+    () =>
+      effectiveAssignedStaffNames.map((name, idx) => ({
+        id: `${category.id}-assigned-${idx + 1}`,
+        staffName: name,
+        role: '',
         assignedSections: '',
-        checkedDate: slashDate,
+        checkedDate: '',
         signature: '',
-      },
-    ];
-    syncSectionStaffList(next);
-  };
+      })),
+    [category.id, effectiveAssignedStaffNames]
+  );
 
-  const removeSectionStaffRow = (idx: number) => {
-    if (!canEdit) return;
-    if (sectionStaffAssignments.length <= 1) return;
-    syncSectionStaffList(sectionStaffAssignments.filter((_, i) => i !== idx));
-  };
+  const printableSectionMeta: SectionPeriodMeta | undefined = useMemo(() => {
+    if (!sectionMeta && sectionStaffAssignments.length === 0) return sectionMeta;
+    return {
+      wardNumber: sectionMeta?.wardNumber || '',
+      month: sectionMeta?.month || '',
+      year: sectionMeta?.year || '',
+      date: sectionMeta?.date || '',
+      comments: sectionMeta?.comments,
+      staffName: effectiveAssignedStaffNames.join(', '),
+      signature: '',
+      staffAssignments: sectionStaffAssignments,
+    };
+  }, [sectionMeta, effectiveAssignedStaffNames, sectionStaffAssignments]);
+
+  const printableTransferBagMeta: TransferBagChecklistMeta | undefined = useMemo(() => {
+    if (!transferBagMeta) return transferBagMeta;
+    return {
+      ...transferBagMeta,
+      checkedBy: effectiveAssignedStaffNames.join(', '),
+    };
+  }, [transferBagMeta, effectiveAssignedStaffNames]);
 
   const openAdd = (presetSectionOrTable?: string) => {
     if (!canFull) return;
@@ -1520,15 +1459,13 @@ export function InventoryModuleView({
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                  Checked By
+                  Assigned Staff
                 </label>
-                <input
-                  type="text"
-                  value={transferBagMeta?.checkedBy || ''}
-                  onChange={(e) => onUpdateTransferBagMeta?.({ checkedBy: e.target.value })}
-                  placeholder={defaultInspector}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
-                />
+                <div className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-700 truncate">
+                  {effectiveAssignedStaffNames.length > 0
+                    ? effectiveAssignedStaffNames.join(', ')
+                    : 'No staff assigned'}
+                </div>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">Date</label>
@@ -1584,109 +1521,53 @@ export function InventoryModuleView({
         )}
       </div>
 
-      {/* Assigned Staff Card for Store, Procedure Trolley, Prep Room, Blood Trolley & Medical Equipment */}
-      {(isStore || isProcedureTrolley || isPrepRoom || isBloodTrolley || isEquipmentModule) &&
-        viewMode === 'editor' && (
-          <ReadOnlySurface readOnly={!canEdit}>
-          <div className="no-print bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Assigned Staff Card — Shows ONLY Assigned Staff Names from Monthly Plan */}
+      {viewMode === 'editor' && (
+        <div className="no-print bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-teal-700" />
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-teal-700" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      {isProcedureTrolley
-                        ? 'Assigned Staff (Procedure Trolley Checklist)'
-                        : isPrepRoom
-                          ? 'Assigned Staff (Preparation Room Checklists)'
-                          : isBloodTrolley
-                            ? 'Assigned Staff (Blood Collection Trolley Checklist)'
-                            : isEquipmentModule
-                              ? 'Assigned Staff (Medical Equipment Monthly Inventory)'
-                              : 'Assigned Staff (Monthly Store Checklist)'}
-                    </h3>
-                    <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                      {sectionStaffAssignments.filter((s) => s.staffName.trim()).length} /{' '}
-                      {sectionStaffAssignments.length} Assigned
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {isProcedureTrolley
-                      ? 'Assign one or more ward staff members to check Procedure Trolley items. All assigned staff appear on the printed checklist sign-off block.'
-                      : isPrepRoom
-                        ? 'Assign one or more ward staff members to check CCU and SD Preparation Room items. All assigned staff appear on the printed checklist sign-off block.'
-                        : isBloodTrolley
-                          ? 'Assign one or more ward staff members to check Blood Collection Trolley drawers. All assigned staff appear on the printed checklist sign-off block.'
-                          : isEquipmentModule
-                            ? 'Assign one or more ward staff members to check Medical Equipment Tables (1–9). All assigned staff appear on the printed inventory sign-off block.'
-                            : 'Assign one or more ward staff members to check Store categories. All assigned staff appear on the printed GH/NUR/2025-19 sign-off block.'}
-                  </p>
-                </div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Assigned Staff ({category.label})
+                </h3>
+                <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                  {effectiveAssignedStaffNames.length} Assigned
+                </span>
               </div>
-
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={addSectionStaffRow}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-md transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Staff Member
-                </button>
-              )}
-            </div>
-
-            <div className="overflow-x-auto border border-slate-200 rounded-md">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-medium text-slate-600">
-                    <th className="py-2 px-2.5 w-10 text-center">#</th>
-                    <th className="py-2 px-2.5">Assigned Staff Name</th>
-                    {canEdit && (
-                      <th className="py-2 px-2 w-10 text-center">
-                        <span className="sr-only">Remove</span>
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {sectionStaffAssignments.map((st, idx) => (
-                    <tr key={st.id} className="hover:bg-slate-50/70">
-                      <td className="p-1.5 text-center font-mono text-slate-500">{idx + 1}</td>
-                      <td className="p-1.5">
-                        <input
-                          type="text"
-                          value={st.staffName}
-                          onChange={(e) => updateSectionStaffField(idx, 'staffName', e.target.value)}
-                          placeholder={`Staff ${idx + 1} full name`}
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      {canEdit && (
-                        <td className="p-1.5 text-center">
-                          <button
-                            type="button"
-                            onClick={() => removeSectionStaffRow(idx)}
-                            disabled={sectionStaffAssignments.length <= 1}
-                            title={
-                              sectionStaffAssignments.length <= 1
-                                ? 'At least 1 assigned staff required'
-                                : 'Remove staff member'
-                            }
-                            className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:pointer-events-none rounded cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           </div>
-          </ReadOnlySurface>
-        )}
+
+          <div className="overflow-x-auto border border-slate-200 rounded-md">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-medium text-slate-600">
+                  <th className="py-2 px-2.5 w-10 text-center">#</th>
+                  <th className="py-2 px-2.5">Assigned Staff Name</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {effectiveAssignedStaffNames.length > 0 ? (
+                  effectiveAssignedStaffNames.map((name, idx) => (
+                    <tr key={`${category.id}-staff-row-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="py-2 px-2.5 text-center font-mono text-slate-500">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2 px-2.5 font-medium text-slate-800">{name}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={2} className="py-3 px-3 text-xs text-slate-500">
+                      No staff assigned for this month.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Filter & Inventory Grid */}
       {isStore ? (
@@ -3057,7 +2938,7 @@ export function InventoryModuleView({
         >
           <EmergencyBagPrintView
             items={categoryItems}
-            meta={transferBagMeta}
+            meta={printableTransferBagMeta}
             defaultInspector={defaultInspector}
           />
         </div>
@@ -3074,7 +2955,7 @@ export function InventoryModuleView({
         >
           <ProcedureTrolleyPrintView
             items={categoryItems}
-            meta={sectionMeta}
+            meta={printableSectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
             layoutMode={trolleyPrintLayout}
@@ -3093,7 +2974,7 @@ export function InventoryModuleView({
         >
           <PrepRoomPrintView
             items={categoryItems}
-            meta={sectionMeta}
+            meta={printableSectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
             printScope={prepRoomPrintScope}
@@ -3113,7 +2994,7 @@ export function InventoryModuleView({
         >
           <BloodTrolleyPrintView
             items={categoryItems}
-            meta={sectionMeta}
+            meta={printableSectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
             printScope={bloodTrolleyPrintScope}
@@ -3213,7 +3094,7 @@ export function InventoryModuleView({
           </div>
           <StoreChecklistPrintView
             items={printableStoreItems}
-            meta={sectionMeta}
+            meta={printableSectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
             storeRoomLabel={activeStoreRoom ? activeStoreRoom.name : 'All Store Rooms'}
@@ -3375,7 +3256,7 @@ export function InventoryModuleView({
           </div>
           <EquipmentPrintView
             items={categoryItems}
-            meta={sectionMeta}
+            meta={printableSectionMeta}
             wardName={wardName}
             defaultInspector={defaultInspector}
             layoutMode={equipmentPrintLayout}

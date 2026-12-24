@@ -116,103 +116,24 @@ export function createDefaultSectionPeriodMeta(today: string): SectionPeriodMeta
   };
 }
 
-export function createInitialStoreStaff(today: string) {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'st-staff-1',
-      staffName: 'RN Sara Al-Mansoor',
-      role: 'Staff Nurse / Store Lead',
-      assignedSections: 'All Store Categories',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialStoreStaff(_today: string) {
+  return [];
 }
 
-export function createInitialProcedureTrolleyStaff(today: string) {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'pt-staff-1',
-      staffName: 'RN Tariq Youssef',
-      role: 'Staff Nurse / Trolley Lead',
-      assignedSections: 'All Procedure Trolley Items (No. 1–42)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialProcedureTrolleyStaff(_today: string) {
+  return [];
 }
 
-export function createInitialPrepRoomStaff(today: string) {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'pr-staff-1',
-      staffName: 'RN Sara Al-Mansoor',
-      role: 'Staff Nurse / CCU Lead',
-      assignedSections: 'CCU Preparation Room (No. 1–38)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-    {
-      id: 'pr-staff-2',
-      staffName: 'RN Nadia Omar',
-      role: 'Staff Nurse / SD Lead',
-      assignedSections: 'SD Preparation Room (No. 1–32)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialPrepRoomStaff(_today: string) {
+  return [];
 }
 
-export function createInitialBloodTrolleyStaff(today: string) {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'bt-staff-1',
-      staffName: 'RN Sara Al-Mansoor',
-      role: 'Staff Nurse / CCU Lead',
-      assignedSections: 'CCU Blood Collection Trolley (1st – 4th Drawer)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-    {
-      id: 'bt-staff-2',
-      staffName: 'RN Nadia Omar',
-      role: 'Staff Nurse / SD Lead',
-      assignedSections: 'SD Blood Collection Trolley (1st – 4th Drawer)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialBloodTrolleyStaff(_today: string) {
+  return [];
 }
 
-export function createInitialEquipmentStaff(today: string) {
-  const [y, m, d] = today.split('-');
-  const slashDate = y && m && d ? `${d}/${m}/${y}` : '';
-  return [
-    {
-      id: 'eq-staff-1',
-      staffName: 'RN Sara Al-Mansoor',
-      role: 'Staff Nurse / CCU Lead',
-      assignedSections: 'Tables 1–5 (Beds, Monitors, Central, Crash Carts, Suction)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-    {
-      id: 'eq-staff-2',
-      staffName: 'RN Nadia Omar',
-      role: 'Staff Nurse / SD & Pumps Lead',
-      assignedSections: 'Tables 6–9 (ECG, Telemetry, Alaris Pumps & Others)',
-      checkedDate: slashDate,
-      signature: '',
-    },
-  ];
+export function createInitialEquipmentStaff(_today: string) {
+  return [];
 }
 
 export function createInitialSectionMeta(today: string): Record<string, SectionPeriodMeta> {
@@ -223,48 +144,56 @@ export function createInitialSectionMeta(today: string): Record<string, SectionP
     equipment: {
       ...base,
       wardNumber: '208',
-      staffName: 'RN Sara Al-Mansoor',
+      staffName: '',
       signature: '',
       date: slashDate,
-      staffAssignments: createInitialEquipmentStaff(today),
+      staffAssignments: [],
     },
     store: {
       ...base,
-      staffName: 'RN Sara Al-Mansoor',
+      staffName: '',
       signature: '',
       date: slashDate,
-      staffAssignments: createInitialStoreStaff(today),
+      staffAssignments: [],
     },
     'prep-room': {
       ...base,
-      staffName: 'RN Sara Al-Mansoor',
+      staffName: '',
       signature: '',
       date: slashDate,
       comments: DEFAULT_PREP_ROOM_CCU_COMMENTS,
-      staffAssignments: createInitialPrepRoomStaff(today),
+      staffAssignments: [],
     },
     'blood-trolley': {
       ...base,
       wardNumber: '208',
-      staffName: 'RN Sara Al-Mansoor',
+      staffName: '',
       signature: '',
       date: slashDate,
-      staffAssignments: createInitialBloodTrolleyStaff(today),
+      staffAssignments: [],
     },
     'procedure-trolley': {
       ...base,
-      staffName: 'RN Tariq Youssef',
+      staffName: '',
       signature: '',
       date: slashDate,
-      staffAssignments: createInitialProcedureTrolleyStaff(today),
+      staffAssignments: [],
+    },
+    'transfer-bag': {
+      ...base,
+      wardNumber: '208',
+      staffName: '',
+      signature: '',
+      date: slashDate,
+      staffAssignments: [],
     },
     environmental: {
       ...base,
       wardNumber: '208 (CCU & Step-Down)',
-      staffName: 'RN Sara Al-Mansoor',
+      staffName: '',
       signature: '',
       date: slashDate,
-      staffAssignments: createInitialEnvironmentalStaff(today),
+      staffAssignments: [],
     },
   };
 }

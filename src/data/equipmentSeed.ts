@@ -143,7 +143,7 @@ function makeEqItem(
     nextPmDate: addDaysIso(today, 90),
     extraColumns,
     lastCheckedDate: today,
-    lastCheckedBy: 'RN Sara Al-Mansoor',
+    lastCheckedBy: '',
     notes,
   };
 }

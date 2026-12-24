@@ -38,7 +38,7 @@ export function EmergencyBagPrintView({
 
   const displayMonth = meta?.month?.trim() || defaultMonth;
   const displayYear = meta?.year?.trim() || y;
-  const displayCheckedBy = meta?.checkedBy?.trim() || defaultInspector;
+  const displayCheckedBy = meta?.checkedBy?.trim() || '—';
   const displayDate = meta?.date?.trim() || defaultDate;
 
   const pages: InventoryItem[][] = [];

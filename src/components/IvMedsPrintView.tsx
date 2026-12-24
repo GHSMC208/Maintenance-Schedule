@@ -171,16 +171,24 @@ export function IvMedsPrintView({
           </tr>
         </thead>
         <tbody>
-          {auditMeta.staffAssignments.map((st, idx) => (
-            <tr key={st.id}>
-              <td className="border border-black px-1.5 py-2 text-center font-bold">
-                {idx + 1}
-              </td>
-              <td className="border border-black px-2 py-2 font-medium">
-                {st.staffName || '—'}
+          {auditMeta.staffAssignments.length > 0 ? (
+            auditMeta.staffAssignments.map((st, idx) => (
+              <tr key={st.id}>
+                <td className="border border-black px-1.5 py-2 text-center font-bold">
+                  {idx + 1}
+                </td>
+                <td className="border border-black px-2 py-2 font-medium">
+                  {st.staffName || '—'}
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={2} className="border border-black px-2 py-2 text-slate-500">
+                No staff assigned
               </td>
             </tr>
-          ))}
+          )}
         </tbody>
       </table>
       {auditMeta.notes && (
