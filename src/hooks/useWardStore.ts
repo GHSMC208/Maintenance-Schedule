@@ -91,8 +91,11 @@ import type {
 } from '../types/ward';
 import { addDaysIso, addMonthsIso, getTodayIso } from '../utils/dateUtils';
 import {
+  DEFAULT_ADMIN_PASSWORD,
+  DEFAULT_STAFF_PASSWORD,
   deriveHospitalLocalPart,
   ensureHospitalAccountEmail,
+  isValidAccountPassword,
 } from '../utils/hospitalAccount';
 import {
   buildMonthlySnapshot,
@@ -203,6 +206,10 @@ function hydrateAccessControl(
               s.email || '',
               deriveHospitalLocalPart(cleanName, 'staff')
             ),
+            password:
+              typeof s.password === 'string' && isValidAccountPassword(s.password)
+                ? s.password.trim()
+                : DEFAULT_STAFF_PASSWORD,
             roleTitle: s.roleTitle?.trim() || 'Staff Nurse',
             status: s.status === 'inactive' ? 'inactive' : 'active',
             taskPermissions:
@@ -270,7 +277,10 @@ function hydrateAccessControl(
       raw.adminUsername?.trim() || defaults.adminUsername,
       'admin'
     ),
-    adminPassword: raw.adminPassword?.trim() || defaults.adminPassword,
+    adminPassword:
+      raw.adminPassword && isValidAccountPassword(raw.adminPassword)
+        ? raw.adminPassword.trim()
+        : defaults.adminPassword || DEFAULT_ADMIN_PASSWORD,
     adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
     activeProfileId: resolvedProfileId,
     staffMembers,
@@ -2233,6 +2243,10 @@ export function useWardStore() {
     setData((prev) => {
       const current = hydrateAccessControl(prev.accessControl);
       const cleanName = member.name.trim();
+      const validPassword =
+        member.password && isValidAccountPassword(member.password)
+          ? member.password.trim()
+          : DEFAULT_STAFF_PASSWORD;
       return {
         ...prev,
         accessControl: {
@@ -2248,6 +2262,7 @@ export function useWardStore() {
                 member.email || '',
                 deriveHospitalLocalPart(cleanName, 'staff')
               ),
+              password: validPassword,
             },
           ],
         },
@@ -2266,11 +2281,18 @@ export function useWardStore() {
         if (s.id !== staffId) return s;
         const nextName = patch.name !== undefined ? patch.name.trim() || s.name : s.name;
         const rawEmail = patch.email !== undefined ? patch.email : s.email || '';
+        const nextPassword =
+          patch.password !== undefined && isValidAccountPassword(patch.password)
+            ? patch.password.trim()
+            : s.password && isValidAccountPassword(s.password)
+              ? s.password.trim()
+              : DEFAULT_STAFF_PASSWORD;
         return {
           ...s,
           ...patch,
           name: nextName,
           email: ensureHospitalAccountEmail(rawEmail, deriveHospitalLocalPart(nextName, 'staff')),
+          password: nextPassword,
         };
       });
       const activeStillValid =
@@ -2374,7 +2396,10 @@ export function useWardStore() {
             patch.adminUsername?.trim() || current.adminUsername,
             'admin'
           ),
-          adminPassword: patch.adminPassword?.trim() || current.adminPassword,
+          adminPassword:
+            patch.adminPassword && isValidAccountPassword(patch.adminPassword)
+              ? patch.adminPassword.trim()
+              : current.adminPassword,
         },
       };
     });

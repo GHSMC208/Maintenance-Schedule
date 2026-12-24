@@ -467,6 +467,7 @@ export interface WardStaffMember {
   id: string;
   name: string;
   email?: string;
+  password?: string;
   roleTitle: string;
   status: 'active' | 'inactive';
   taskPermissions: Record<string, PermissionLevel>;

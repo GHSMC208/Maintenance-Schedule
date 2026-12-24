@@ -16,7 +16,6 @@ import {
   Search,
   ShieldCheck,
   Trash2,
-  UserCheck,
   UserPlus,
   Users,
   X,
@@ -26,10 +25,13 @@ import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
 import { getTodayIso } from '../utils/dateUtils';
 import {
+  DEFAULT_STAFF_PASSWORD,
   deriveHospitalLocalPart,
   ensureHospitalAccountEmail,
   extractHospitalLocalPart,
   HOSPITAL_ACCOUNT_DOMAIN,
+  isValidAccountPassword,
+  MIN_PASSWORD_LENGTH,
 } from '../utils/hospitalAccount';
 
 export const SHORT_MONTH_NAMES = [
@@ -87,7 +89,6 @@ interface AdminStaffAssignmentsViewProps {
     adminUsername?: string;
     adminPassword?: string;
   }) => void;
-  onSwitchProfile: (profileId: string) => void;
   onSignOutAdmin: () => void;
 }
 
@@ -117,7 +118,6 @@ export function AdminStaffAssignmentsView({
   onCopyAnnualMonthToAllMonths,
   onAutoRotateAnnualPlan,
   onUpdateAdminCredentials,
-  onSwitchProfile,
   onSignOutAdmin,
 }: AdminStaffAssignmentsViewProps) {
   const today = getTodayIso();
@@ -146,6 +146,9 @@ export function AdminStaffAssignmentsView({
   const [formRole, setFormRole] = useState('Staff Nurse');
   const [formEmailLocal, setFormEmailLocal] = useState('');
   const [emailManuallyEdited, setEmailManuallyEdited] = useState(false);
+  const [formPassword, setFormPassword] = useState(DEFAULT_STAFF_PASSWORD);
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
+  const [staffFormError, setStaffFormError] = useState('');
   const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
 
   // Inline delete confirmation state (no window.confirm)
@@ -158,6 +161,7 @@ export function AdminStaffAssignmentsView({
   );
   const [adminPassword, setAdminPassword] = useState(accessControl.adminPassword);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [adminCredError, setAdminCredError] = useState('');
   const [credentialsSaved, setCredentialsSaved] = useState(false);
 
   const activeStaffMembers = useMemo(
@@ -312,6 +316,9 @@ export function AdminStaffAssignmentsView({
     setFormRole('Staff Nurse');
     setFormEmailLocal('');
     setEmailManuallyEdited(false);
+    setFormPassword(DEFAULT_STAFF_PASSWORD);
+    setShowStaffPassword(false);
+    setStaffFormError('');
     setFormStatus('active');
     setStaffModalOpen(true);
   };
@@ -326,6 +333,9 @@ export function AdminStaffAssignmentsView({
       )
     );
     setEmailManuallyEdited(true);
+    setFormPassword(member.password || DEFAULT_STAFF_PASSWORD);
+    setShowStaffPassword(false);
+    setStaffFormError('');
     setFormStatus(member.status);
     setStaffModalOpen(true);
   };
@@ -334,15 +344,23 @@ export function AdminStaffAssignmentsView({
     e.preventDefault();
     const cleanedName = formName.trim();
     if (!cleanedName) return;
+    if (!isValidAccountPassword(formPassword)) {
+      setStaffFormError(
+        `Password must be at least ${MIN_PASSWORD_LENGTH} digits/characters.`
+      );
+      return;
+    }
     const normalizedEmail = ensureHospitalAccountEmail(
       formEmailLocal,
       deriveHospitalLocalPart(cleanedName, 'staff')
     );
+    const cleanedPassword = formPassword.trim();
     if (editingStaffId) {
       onUpdateStaff(editingStaffId, {
         name: cleanedName,
         roleTitle: formRole.trim() || 'Staff Nurse',
         email: normalizedEmail,
+        password: cleanedPassword,
         status: formStatus,
       });
     } else {
@@ -350,22 +368,31 @@ export function AdminStaffAssignmentsView({
         name: cleanedName,
         roleTitle: formRole.trim() || 'Staff Nurse',
         email: normalizedEmail,
+        password: cleanedPassword,
         status: formStatus,
         taskPermissions: { history: 'view' },
         inventoryPermissions: {},
       });
     }
+    setStaffFormError('');
     setStaffModalOpen(false);
   };
 
   const handleSaveAdminCredentials = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidAccountPassword(adminPassword)) {
+      setAdminCredError(
+        `Admin password must be at least ${MIN_PASSWORD_LENGTH} digits/characters.`
+      );
+      return;
+    }
+    setAdminCredError('');
     const normalizedAdminUsername = ensureHospitalAccountEmail(adminUsernameLocal, 'admin');
     setAdminUsernameLocal(extractHospitalLocalPart(normalizedAdminUsername));
     onUpdateAdminCredentials({
       adminDisplayName: adminDisplayName.trim() || 'Ward Admin',
       adminUsername: normalizedAdminUsername,
-      adminPassword: adminPassword.trim() || 'admin123',
+      adminPassword: adminPassword.trim(),
     });
     setCredentialsSaved(true);
     setTimeout(() => setCredentialsSaved(false), 3000);
@@ -780,8 +807,9 @@ export function AdminStaffAssignmentsView({
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Ward Staff Directory</h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Add nurses or ward staff to include them in the Full Year Plan, or switch into a
-                staff profile to test their current-month Edit vs View-Only access.
+                Add nurses or ward staff, manage their {HOSPITAL_ACCOUNT_DOMAIN} username &amp;
+                password (min {MIN_PASSWORD_LENGTH} digits/chars), and include them in the Full Year
+                Plan.
               </p>
             </div>
             <button
@@ -851,24 +879,14 @@ export function AdminStaffAssignmentsView({
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1.5">
-                          {member.status === 'active' && (
-                            <button
-                              type="button"
-                              onClick={() => onSwitchProfile(member.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200 cursor-pointer"
-                              title="Switch to this staff member's workspace"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              Use as Staff
-                            </button>
-                          )}
                           <button
                             type="button"
                             onClick={() => openEditStaffModal(member)}
-                            className="p-1.5 rounded-md text-slate-600 hover:text-violet-700 hover:bg-violet-50 cursor-pointer"
-                            title="Edit staff details"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200 cursor-pointer"
+                            title="Edit staff details & password"
                           >
                             <Pencil className="w-3.5 h-3.5" />
+                            Edit / Password
                           </button>
                           {confirming ? (
                             <div className="inline-flex items-center gap-1 bg-rose-50 border border-rose-200 rounded-md px-1.5 py-0.5">
@@ -966,14 +984,18 @@ export function AdminStaffAssignmentsView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Admin Password
+                  Admin Password (min {MIN_PASSWORD_LENGTH} digits/chars)
                 </label>
                 <div className="relative">
                   <input
                     type={showAdminPassword ? 'text' : 'password'}
                     required
+                    minLength={MIN_PASSWORD_LENGTH}
                     value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
+                    onChange={(e) => {
+                      setAdminPassword(e.target.value);
+                      setAdminCredError('');
+                    }}
                     className="w-full px-3 py-2 pr-10 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
                   />
                   <button
@@ -989,6 +1011,9 @@ export function AdminStaffAssignmentsView({
                     )}
                   </button>
                 </div>
+                {adminCredError && (
+                  <p className="text-[11px] font-medium text-rose-700 mt-1">{adminCredError}</p>
+                )}
               </div>
 
               <div className="pt-1 flex items-center justify-between gap-3">
@@ -1307,6 +1332,44 @@ export function AdminStaffAssignmentsView({
                     {HOSPITAL_ACCOUNT_DOMAIN}
                   </span>
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Account Password (min {MIN_PASSWORD_LENGTH} digits/chars) *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showStaffPassword ? 'text' : 'password'}
+                    required
+                    minLength={MIN_PASSWORD_LENGTH}
+                    value={formPassword}
+                    onChange={(e) => {
+                      setFormPassword(e.target.value);
+                      setStaffFormError('');
+                    }}
+                    placeholder="At least 6 digits/characters"
+                    className="w-full px-3 py-2 pr-10 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword((v) => !v)}
+                    aria-label={showStaffPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    {showStaffPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                {staffFormError ? (
+                  <p className="text-[11px] font-medium text-rose-700 mt-1">{staffFormError}</p>
+                ) : (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Staff use their username &amp; this password to sign in.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>

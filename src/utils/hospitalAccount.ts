@@ -1,4 +1,11 @@
 export const HOSPITAL_ACCOUNT_DOMAIN = '@hospitals.gov.bh';
+export const MIN_PASSWORD_LENGTH = 6;
+export const DEFAULT_STAFF_PASSWORD = '123456';
+export const DEFAULT_ADMIN_PASSWORD = 'admin123';
+
+export function isValidAccountPassword(password: string): boolean {
+  return password.trim().length >= MIN_PASSWORD_LENGTH;
+}
 
 /**
  * Derives a clean lowercase account local-part (e.g., "aqeela.jassim") from a full display name.

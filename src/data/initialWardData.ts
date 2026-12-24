@@ -8,6 +8,10 @@ import type {
   YearlyStaffPlan,
 } from '../types/ward';
 import { addDaysIso, getTodayIso } from '../utils/dateUtils';
+import {
+  DEFAULT_ADMIN_PASSWORD,
+  DEFAULT_STAFF_PASSWORD,
+} from '../utils/hospitalAccount';
 import { createInitialSixMonthHistory } from '../utils/historyRetention';
 import { syncNearExpiryInPharmacyForms } from '../utils/nearExpirySync';
 import { createInitialBloodTrolleyItems } from './bloodTrolleySeed';
@@ -309,6 +313,7 @@ export function createInitialAccessControl(): WardAccessControlState {
       id: 'staff-sara',
       name: 'RN Sara Al-Mansoor',
       email: 'sara.almansoor@hospitals.gov.bh',
+      password: DEFAULT_STAFF_PASSWORD,
       roleTitle: 'Charge Nurse',
       status: 'active',
       taskPermissions: {
@@ -334,6 +339,7 @@ export function createInitialAccessControl(): WardAccessControlState {
       id: 'staff-khalid',
       name: 'RN Khalid Hassan',
       email: 'khalid.hassan@hospitals.gov.bh',
+      password: DEFAULT_STAFF_PASSWORD,
       roleTitle: 'Senior Staff Nurse',
       status: 'active',
       taskPermissions: {
@@ -359,6 +365,7 @@ export function createInitialAccessControl(): WardAccessControlState {
       id: 'staff-fatima',
       name: 'RN Fatima Al-Doseri',
       email: 'fatima.aldoseri@hospitals.gov.bh',
+      password: DEFAULT_STAFF_PASSWORD,
       roleTitle: 'Staff Nurse',
       status: 'active',
       taskPermissions: {
@@ -390,7 +397,7 @@ export function createInitialAccessControl(): WardAccessControlState {
 
   return {
     adminUsername: 'admin@hospitals.gov.bh',
-    adminPassword: 'admin123',
+    adminPassword: DEFAULT_ADMIN_PASSWORD,
     adminDisplayName: 'Ward Admin',
     activeProfileId: '',
     staffMembers,
