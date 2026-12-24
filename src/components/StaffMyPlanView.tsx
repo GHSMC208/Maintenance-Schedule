@@ -205,6 +205,9 @@ export function StaffMyPlanView({
             <h2 className="text-xl font-semibold tracking-tight text-white">
               Welcome, {staff.name}
             </h2>
+            {staff.email && (
+              <div className="text-xs font-mono text-emerald-100/95">{staff.email}</div>
+            )}
             <p className="text-sm text-emerald-50/95 max-w-2xl">
               Here are your assigned tasks for{' '}
               <strong>

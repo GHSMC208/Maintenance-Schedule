@@ -25,6 +25,12 @@ import { Fragment, useMemo, useState } from 'react';
 import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
 import { getTodayIso } from '../utils/dateUtils';
+import {
+  deriveHospitalLocalPart,
+  ensureHospitalAccountEmail,
+  extractHospitalLocalPart,
+  HOSPITAL_ACCOUNT_DOMAIN,
+} from '../utils/hospitalAccount';
 
 export const SHORT_MONTH_NAMES = [
   'Jan',
@@ -138,7 +144,8 @@ export function AdminStaffAssignmentsView({
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [formName, setFormName] = useState('');
   const [formRole, setFormRole] = useState('Staff Nurse');
-  const [formEmail, setFormEmail] = useState('');
+  const [formEmailLocal, setFormEmailLocal] = useState('');
+  const [emailManuallyEdited, setEmailManuallyEdited] = useState(false);
   const [formStatus, setFormStatus] = useState<'active' | 'inactive'>('active');
 
   // Inline delete confirmation state (no window.confirm)
@@ -146,7 +153,9 @@ export function AdminStaffAssignmentsView({
 
   // Admin credentials form state
   const [adminDisplayName, setAdminDisplayName] = useState(accessControl.adminDisplayName);
-  const [adminUsername, setAdminUsername] = useState(accessControl.adminUsername);
+  const [adminUsernameLocal, setAdminUsernameLocal] = useState(() =>
+    extractHospitalLocalPart(accessControl.adminUsername)
+  );
   const [adminPassword, setAdminPassword] = useState(accessControl.adminPassword);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [credentialsSaved, setCredentialsSaved] = useState(false);
@@ -301,7 +310,8 @@ export function AdminStaffAssignmentsView({
     setEditingStaffId(null);
     setFormName('');
     setFormRole('Staff Nurse');
-    setFormEmail('');
+    setFormEmailLocal('');
+    setEmailManuallyEdited(false);
     setFormStatus('active');
     setStaffModalOpen(true);
   };
@@ -310,7 +320,12 @@ export function AdminStaffAssignmentsView({
     setEditingStaffId(member.id);
     setFormName(member.name);
     setFormRole(member.roleTitle);
-    setFormEmail(member.email || '');
+    setFormEmailLocal(
+      extractHospitalLocalPart(
+        member.email || deriveHospitalLocalPart(member.name, 'staff')
+      )
+    );
+    setEmailManuallyEdited(true);
     setFormStatus(member.status);
     setStaffModalOpen(true);
   };
@@ -319,19 +334,22 @@ export function AdminStaffAssignmentsView({
     e.preventDefault();
     const cleanedName = formName.trim();
     if (!cleanedName) return;
-    const cleanedEmail = formEmail.trim();
+    const normalizedEmail = ensureHospitalAccountEmail(
+      formEmailLocal,
+      deriveHospitalLocalPart(cleanedName, 'staff')
+    );
     if (editingStaffId) {
       onUpdateStaff(editingStaffId, {
         name: cleanedName,
         roleTitle: formRole.trim() || 'Staff Nurse',
-        email: cleanedEmail || undefined,
+        email: normalizedEmail,
         status: formStatus,
       });
     } else {
       onAddStaff({
         name: cleanedName,
         roleTitle: formRole.trim() || 'Staff Nurse',
-        email: cleanedEmail || undefined,
+        email: normalizedEmail,
         status: formStatus,
         taskPermissions: { history: 'view' },
         inventoryPermissions: {},
@@ -342,9 +360,11 @@ export function AdminStaffAssignmentsView({
 
   const handleSaveAdminCredentials = (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedAdminUsername = ensureHospitalAccountEmail(adminUsernameLocal, 'admin');
+    setAdminUsernameLocal(extractHospitalLocalPart(normalizedAdminUsername));
     onUpdateAdminCredentials({
       adminDisplayName: adminDisplayName.trim() || 'Ward Admin',
-      adminUsername: adminUsername.trim() || 'admin',
+      adminUsername: normalizedAdminUsername,
       adminPassword: adminPassword.trim() || 'admin123',
     });
     setCredentialsSaved(true);
@@ -798,9 +818,12 @@ export function AdminStaffAssignmentsView({
                     <tr key={member.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{member.name}</div>
-                        {member.email && (
-                          <div className="text-[11px] text-slate-500 font-mono">{member.email}</div>
-                        )}
+                        <div className="text-[11px] text-teal-700 font-mono">
+                          {ensureHospitalAccountEmail(
+                            member.email || '',
+                            deriveHospitalLocalPart(member.name, 'staff')
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-700">{member.roleTitle}</td>
                       <td className="px-4 py-3 text-center font-mono tabular-nums font-semibold text-emerald-700">
@@ -920,15 +943,26 @@ export function AdminStaffAssignmentsView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Admin Username
+                  Admin Account Name ({HOSPITAL_ACCOUNT_DOMAIN})
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={adminUsername}
-                  onChange={(e) => setAdminUsername(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                />
+                <div className="flex items-stretch rounded-md border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-violet-600 focus-within:border-violet-600">
+                  <input
+                    type="text"
+                    required
+                    value={adminUsernameLocal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAdminUsernameLocal(
+                        val.includes('@') ? extractHospitalLocalPart(val) : val
+                      );
+                    }}
+                    placeholder="admin"
+                    className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white focus:outline-none"
+                  />
+                  <span className="px-2.5 py-2 text-xs font-mono font-semibold text-violet-800 bg-violet-50 border-l border-slate-200 flex items-center select-none shrink-0">
+                    {HOSPITAL_ACCOUNT_DOMAIN}
+                  </span>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -965,7 +999,7 @@ export function AdminStaffAssignmentsView({
                   </span>
                 ) : (
                   <span className="text-[11px] text-slate-500">
-                    Default: <span className="font-mono">admin / admin123</span>
+                    Default: <span className="font-mono">admin{HOSPITAL_ACCOUNT_DOMAIN} / admin123</span>
                   </span>
                 )}
                 <button
@@ -1227,7 +1261,13 @@ export function AdminStaffAssignmentsView({
                   type="text"
                   required
                   value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setFormName(nextName);
+                    if (!emailManuallyEdited) {
+                      setFormEmailLocal(deriveHospitalLocalPart(nextName, ''));
+                    }
+                  }}
                   placeholder="e.g., RN Mariam Al-Khalifa"
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
                 />
@@ -1246,15 +1286,27 @@ export function AdminStaffAssignmentsView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Hospital Email (optional)
+                  Account Name ({HOSPITAL_ACCOUNT_DOMAIN}) *
                 </label>
-                <input
-                  type="text"
-                  value={formEmail}
-                  onChange={(e) => setFormEmail(e.target.value)}
-                  placeholder="name@hospitals.gov.bh"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
-                />
+                <div className="flex items-stretch rounded-md border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-violet-600 focus-within:border-violet-600">
+                  <input
+                    type="text"
+                    required
+                    value={formEmailLocal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEmailManuallyEdited(true);
+                      setFormEmailLocal(
+                        val.includes('@') ? extractHospitalLocalPart(val) : val
+                      );
+                    }}
+                    placeholder="mariam.alkhalifa"
+                    className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white focus:outline-none"
+                  />
+                  <span className="px-2.5 py-2 text-xs font-mono font-semibold text-violet-800 bg-violet-50 border-l border-slate-200 flex items-center select-none shrink-0">
+                    {HOSPITAL_ACCOUNT_DOMAIN}
+                  </span>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>

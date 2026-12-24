@@ -49,6 +49,12 @@ import {
   isItemAttentionNeeded,
 } from './utils/dateUtils';
 import { getNavTheme } from './utils/moduleTheme';
+import {
+  deriveHospitalLocalPart,
+  ensureHospitalAccountEmail,
+  HOSPITAL_ACCOUNT_DOMAIN,
+  isHospitalAccountEmail,
+} from './utils/hospitalAccount';
 
 function capStaffPermission(level?: PermissionLevel): PermissionLevel {
   if (level === 'full' || level === 'edit') return 'edit';
@@ -356,7 +362,7 @@ export default function App() {
   };
 
   const openProfileSwitcher = () => {
-    setUnlockUsername(accessControl.adminUsername);
+    setUnlockUsername(ensureHospitalAccountEmail(accessControl.adminUsername, 'admin'));
     setUnlockPassword('');
     setUnlockError('');
     setProfileModalOpen(true);
@@ -365,14 +371,18 @@ export default function App() {
   const handleAdminUnlockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const enteredUser = unlockUsername.trim().toLowerCase();
-    const expectedUser = accessControl.adminUsername.trim().toLowerCase();
+    if (!isHospitalAccountEmail(enteredUser)) {
+      setUnlockError(`Admin account name must end with ${HOSPITAL_ACCOUNT_DOMAIN}.`);
+      return;
+    }
+    const expectedUser = ensureHospitalAccountEmail(accessControl.adminUsername, 'admin');
     if (enteredUser === expectedUser && unlockPassword === accessControl.adminPassword) {
       switchActiveProfile('admin');
       setUnlockPassword('');
       setUnlockError('');
       setProfileModalOpen(false);
     } else {
-      setUnlockError('Invalid Admin username or password.');
+      setUnlockError('Invalid Admin account name or password.');
     }
   };
 
@@ -535,10 +545,15 @@ export default function App() {
                   ) : (
                     <UserCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                   )}
-                  <span className="max-w-[140px] truncate font-semibold">
+                  <span className="max-w-[230px] truncate font-mono font-semibold">
                     {isAdmin
-                      ? accessControl.adminDisplayName
-                      : activeStaff?.name || 'Admin Signed Out'}
+                      ? ensureHospitalAccountEmail(accessControl.adminUsername, 'admin')
+                      : activeStaff
+                        ? ensureHospitalAccountEmail(
+                            activeStaff.email || '',
+                            deriveHospitalLocalPart(activeStaff.name, 'staff')
+                          )
+                        : 'Admin Signed Out'}
                   </span>
                   <span
                     className={`hidden sm:inline text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${
@@ -920,6 +935,9 @@ export default function App() {
                         <div className="text-xs font-semibold text-violet-950 truncate">
                           {accessControl.adminDisplayName} (Active)
                         </div>
+                        <div className="text-[11px] font-mono text-violet-800 truncate">
+                          {ensureHospitalAccountEmail(accessControl.adminUsername, 'admin')}
+                        </div>
                         <div className="text-[11px] text-violet-700">
                           Full Control · Add, Delete &amp; Assign Staff
                         </div>
@@ -956,10 +974,10 @@ export default function App() {
                       <KeyRound className="w-4 h-4 text-violet-600" />
                       Unlock Admin Account (Add &amp; Delete Control)
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-2.5">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Admin Username
+                          Admin Account ({HOSPITAL_ACCOUNT_DOMAIN})
                         </label>
                         <input
                           type="text"
@@ -969,7 +987,7 @@ export default function App() {
                             setUnlockUsername(e.target.value);
                             setUnlockError('');
                           }}
-                          placeholder="admin"
+                          placeholder={`admin${HOSPITAL_ACCOUNT_DOMAIN}`}
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-600"
                         />
                       </div>
@@ -1005,13 +1023,17 @@ export default function App() {
                 {/* Staff Switcher List */}
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Ward Staff Profiles
+                    Ward Staff Profiles ({HOSPITAL_ACCOUNT_DOMAIN})
                   </div>
                   <div className="space-y-1.5">
                     {accessControl.staffMembers
                       .filter((s) => s.status === 'active')
                       .map((member) => {
                         const isCurrent = activeStaff?.id === member.id;
+                        const accountEmail = ensureHospitalAccountEmail(
+                          member.email || '',
+                          deriveHospitalLocalPart(member.name, 'staff')
+                        );
                         const envAssigned = getCurrentMonthAssignedIds('environmental').includes(
                           member.id
                         )
@@ -1033,6 +1055,9 @@ export default function App() {
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-semibold truncate">{member.name}</div>
+                              <div className="text-[11px] font-mono text-teal-700 truncate">
+                                {accountEmail}
+                              </div>
                               <div className="text-[11px] text-slate-500 truncate">
                                 {member.roleTitle} ·{' '}
                                 <span className="font-mono tabular-nums text-emerald-700 font-medium">

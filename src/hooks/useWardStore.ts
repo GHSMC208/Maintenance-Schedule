@@ -91,6 +91,10 @@ import type {
 } from '../types/ward';
 import { addDaysIso, addMonthsIso, getTodayIso } from '../utils/dateUtils';
 import {
+  deriveHospitalLocalPart,
+  ensureHospitalAccountEmail,
+} from '../utils/hospitalAccount';
+import {
   buildMonthlySnapshot,
   createHistoryLogEntry,
   createInitialSixMonthHistory,
@@ -190,24 +194,30 @@ function hydrateAccessControl(
   const staffMembers: WardStaffMember[] = Array.isArray(raw.staffMembers)
     ? raw.staffMembers
         .filter((s) => s && typeof s.id === 'string' && s.id.trim() && typeof s.name === 'string')
-        .map((s) => ({
-          id: s.id.trim(),
-          name: s.name.trim() || 'Ward Staff',
-          email: s.email?.trim() || undefined,
-          roleTitle: s.roleTitle?.trim() || 'Staff Nurse',
-          status: s.status === 'inactive' ? 'inactive' : 'active',
-          taskPermissions:
-            s.taskPermissions && typeof s.taskPermissions === 'object'
-              ? {
-                  history: 'view',
-                  ...s.taskPermissions,
-                }
-              : { history: 'view' },
-          inventoryPermissions:
-            s.inventoryPermissions && typeof s.inventoryPermissions === 'object'
-              ? { ...s.inventoryPermissions }
-              : {},
-        }))
+        .map((s) => {
+          const cleanName = s.name.trim() || 'Ward Staff';
+          return {
+            id: s.id.trim(),
+            name: cleanName,
+            email: ensureHospitalAccountEmail(
+              s.email || '',
+              deriveHospitalLocalPart(cleanName, 'staff')
+            ),
+            roleTitle: s.roleTitle?.trim() || 'Staff Nurse',
+            status: s.status === 'inactive' ? 'inactive' : 'active',
+            taskPermissions:
+              s.taskPermissions && typeof s.taskPermissions === 'object'
+                ? {
+                    history: 'view',
+                    ...s.taskPermissions,
+                  }
+                : { history: 'view' },
+            inventoryPermissions:
+              s.inventoryPermissions && typeof s.inventoryPermissions === 'object'
+                ? { ...s.inventoryPermissions }
+                : {},
+          };
+        })
     : defaults.staffMembers;
 
   const fallbackStaffId = staffMembers.find((s) => s.status === 'active')?.id || '';
@@ -256,7 +266,10 @@ function hydrateAccessControl(
   }
 
   return {
-    adminUsername: raw.adminUsername?.trim() || defaults.adminUsername,
+    adminUsername: ensureHospitalAccountEmail(
+      raw.adminUsername?.trim() || defaults.adminUsername,
+      'admin'
+    ),
     adminPassword: raw.adminPassword?.trim() || defaults.adminPassword,
     adminDisplayName: raw.adminDisplayName?.trim() || defaults.adminDisplayName,
     activeProfileId: resolvedProfileId,
@@ -2189,6 +2202,7 @@ export function useWardStore() {
     const newId = `staff-${Date.now().toString(36)}`;
     setData((prev) => {
       const current = hydrateAccessControl(prev.accessControl);
+      const cleanName = member.name.trim();
       return {
         ...prev,
         accessControl: {
@@ -2198,9 +2212,12 @@ export function useWardStore() {
             {
               ...member,
               id: newId,
-              name: member.name.trim(),
+              name: cleanName,
               roleTitle: member.roleTitle.trim() || 'Staff Nurse',
-              email: member.email?.trim() || undefined,
+              email: ensureHospitalAccountEmail(
+                member.email || '',
+                deriveHospitalLocalPart(cleanName, 'staff')
+              ),
             },
           ],
         },
@@ -2215,9 +2232,17 @@ export function useWardStore() {
   ) => {
     setData((prev) => {
       const current = hydrateAccessControl(prev.accessControl);
-      const updatedStaff = current.staffMembers.map((s) =>
-        s.id === staffId ? { ...s, ...patch } : s
-      );
+      const updatedStaff = current.staffMembers.map((s) => {
+        if (s.id !== staffId) return s;
+        const nextName = patch.name !== undefined ? patch.name.trim() || s.name : s.name;
+        const rawEmail = patch.email !== undefined ? patch.email : s.email || '';
+        return {
+          ...s,
+          ...patch,
+          name: nextName,
+          email: ensureHospitalAccountEmail(rawEmail, deriveHospitalLocalPart(nextName, 'staff')),
+        };
+      });
       const activeStillValid =
         current.activeProfileId === 'admin' ||
         updatedStaff.some((s) => s.id === current.activeProfileId && s.status === 'active');
@@ -2316,7 +2341,10 @@ export function useWardStore() {
         accessControl: {
           ...current,
           adminDisplayName: patch.adminDisplayName?.trim() || current.adminDisplayName,
-          adminUsername: patch.adminUsername?.trim() || current.adminUsername,
+          adminUsername: ensureHospitalAccountEmail(
+            patch.adminUsername?.trim() || current.adminUsername,
+            'admin'
+          ),
           adminPassword: patch.adminPassword?.trim() || current.adminPassword,
         },
       };
