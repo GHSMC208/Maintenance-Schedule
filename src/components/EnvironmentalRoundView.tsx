@@ -509,12 +509,8 @@ export function EnvironmentalRoundView({
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-left text-slate-600">
                     <th className="py-2 px-3 w-10">#</th>
-                    <th className="py-2 px-3">Staff Name</th>
-                    <th className="py-2 px-3">Role / Designation</th>
-                    <th className="py-2 px-3">Assigned Round Sections</th>
-                    <th className="py-2 px-3 w-32">Date Checked</th>
-                    <th className="py-2 px-3 w-36">Signature</th>
-                    <th className="py-2 px-2 w-10" />
+                    <th className="py-2 px-3">Assigned Staff Name</th>
+                    {canEdit && <th className="py-2 px-2 w-10" />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -532,50 +528,8 @@ export function EnvironmentalRoundView({
                           className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                         />
                       </td>
-                      <td className="py-1.5 px-2">
-                        <input
-                          type="text"
-                          value={st.role}
-                          onChange={(e) => handleUpdateStaff(st.id, { role: e.target.value })}
-                          placeholder="Role / Title"
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      <td className="py-1.5 px-2">
-                        <input
-                          type="text"
-                          value={st.assignedSections}
-                          onChange={(e) =>
-                            handleUpdateStaff(st.id, { assignedSections: e.target.value })
-                          }
-                          placeholder="e.g., Fire Safety, Patient Safety..."
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      <td className="py-1.5 px-2">
-                        <input
-                          type="text"
-                          value={st.checkedDate}
-                          onChange={(e) =>
-                            handleUpdateStaff(st.id, { checkedDate: e.target.value })
-                          }
-                          placeholder="DD/MM/YYYY"
-                          className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      <td className="py-1.5 px-2">
-                        <input
-                          type="text"
-                          value={st.signature}
-                          onChange={(e) =>
-                            handleUpdateStaff(st.id, { signature: e.target.value })
-                          }
-                          placeholder="Signature / Initials"
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      <td className="py-1.5 px-2 text-center">
-                        {canEdit && (
+                      {canEdit && (
+                        <td className="py-1.5 px-2 text-center">
                           <button
                             type="button"
                             disabled={meta.staffAssignments.length <= 1}
@@ -585,8 +539,8 @@ export function EnvironmentalRoundView({
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -156,7 +156,7 @@ export function IvMedsPrintView({
   const signOffBlock = (
     <div className="mt-3 shrink-0">
       <div className="bg-[#d9d9d9] border border-black border-b-0 px-2.5 py-1 text-[10.5px] font-bold flex items-center justify-between">
-        <span>Monthly Scheduled Audit &mdash; Assigned Staff Sign-Off</span>
+        <span>Monthly Scheduled Audit &mdash; Assigned Staff</span>
         <span className="font-normal text-[9.5px]">
           Assigned: {auditMeta.staffAssignments.length} Staff
         </span>
@@ -164,19 +164,9 @@ export function IvMedsPrintView({
       <table className="w-full border-collapse border border-black text-[9.5px]">
         <thead>
           <tr className="bg-[#eef2f6]">
-            <th className="border border-black px-1.5 py-1 text-center font-bold w-[5%]">#</th>
-            <th className="border border-black px-2 py-1 text-left font-bold w-[25%]">
-              Staff Name
-            </th>
-            <th className="border border-black px-2 py-1 text-left font-bold w-[18%]">Role</th>
-            <th className="border border-black px-2 py-1 text-left font-bold w-[25%]">
-              Assigned List(s)
-            </th>
-            <th className="border border-black px-1.5 py-1 text-center font-bold w-[11%]">
-              Date Checked
-            </th>
-            <th className="border border-black px-2 py-1 text-center font-bold w-[16%]">
-              Signature
+            <th className="border border-black px-1.5 py-1 text-center font-bold w-[7%]">#</th>
+            <th className="border border-black px-2 py-1 text-left font-bold">
+              Assigned Staff Name
             </th>
           </tr>
         </thead>
@@ -186,14 +176,8 @@ export function IvMedsPrintView({
               <td className="border border-black px-1.5 py-2 text-center font-bold">
                 {idx + 1}
               </td>
-              <td className="border border-black px-2 py-2 font-medium">{st.staffName}</td>
-              <td className="border border-black px-2 py-2">{st.role}</td>
-              <td className="border border-black px-2 py-2">{st.assignedLists}</td>
-              <td className="border border-black px-1.5 py-2 text-center tabular-nums">
-                {st.checkedDate}
-              </td>
-              <td className="border border-black px-2 py-2 text-center h-[32px]">
-                {st.signature}
+              <td className="border border-black px-2 py-2 font-medium">
+                {st.staffName || '—'}
               </td>
             </tr>
           ))}

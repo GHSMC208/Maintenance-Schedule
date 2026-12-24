@@ -385,24 +385,17 @@ export function EnvironmentalRoundPrintView({
                   )}
                 </div>
 
-                {/* Multi-Staff Survey Team Sign-Off Table */}
+                {/* Multi-Staff Survey Team Table */}
                 {isLastFollowUpPage && (
                   <div className="mt-4 pt-2 border-t border-slate-300 appendix2-sans">
                     <div className="text-[10px] font-bold text-slate-900 uppercase mb-1">
-                      Survey Team &amp; Assigned Staff Sign-Off ({meta.staffAssignments.length}{' '}
-                      Assigned)
+                      Survey Team &amp; Assigned Staff ({meta.staffAssignments.length} Assigned)
                     </div>
                     <table className="w-full border-collapse border border-black text-[9.5px]">
                       <thead>
                         <tr className="bg-[#d9d9d9] text-black font-bold text-left">
-                          <th className="border border-black px-2 py-1 w-[4%]">#</th>
-                          <th className="border border-black px-2 py-1 w-[24%]">Staff Name</th>
-                          <th className="border border-black px-2 py-1 w-[22%]">Role / Designation</th>
-                          <th className="border border-black px-2 py-1 w-[26%]">
-                            Assigned Round Sections
-                          </th>
-                          <th className="border border-black px-2 py-1 w-[11%]">Date</th>
-                          <th className="border border-black px-2 py-1 w-[13%]">Signature</th>
+                          <th className="border border-black px-2 py-1 w-[7%] text-center">#</th>
+                          <th className="border border-black px-2 py-1">Assigned Staff Name</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -414,14 +407,6 @@ export function EnvironmentalRoundPrintView({
                             <td className="border border-black px-2 py-1 font-semibold">
                               {st.staffName || '—'}
                             </td>
-                            <td className="border border-black px-2 py-1">{st.role || '—'}</td>
-                            <td className="border border-black px-2 py-1">
-                              {st.assignedSections || 'All Round Sections'}
-                            </td>
-                            <td className="border border-black px-2 py-1 font-mono">
-                              {st.checkedDate || '—'}
-                            </td>
-                            <td className="border border-black px-2 py-1">{st.signature || ''}</td>
                           </tr>
                         ))}
                       </tbody>

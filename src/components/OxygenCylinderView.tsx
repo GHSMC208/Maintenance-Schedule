@@ -629,7 +629,7 @@ export function OxygenCylinderView({
                   {wk.assignedStaff.map((st, stIdx) => (
                     <div
                       key={st.id}
-                      className="grid grid-cols-1 sm:grid-cols-[1fr_190px_180px_36px] gap-2 items-center"
+                      className={`grid grid-cols-1 ${canEdit ? 'sm:grid-cols-[1fr_36px]' : ''} gap-2 items-center`}
                     >
                       <input
                         type="text"
@@ -638,24 +638,6 @@ export function OxygenCylinderView({
                           updateStaffField(wk.weekNumber, stIdx, 'staffName', e.target.value)
                         }
                         placeholder={`Week ${wk.weekNumber} staff ${stIdx + 1} full name`}
-                        className="w-full px-2.5 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                      <input
-                        type="text"
-                        value={st.role}
-                        onChange={(e) =>
-                          updateStaffField(wk.weekNumber, stIdx, 'role', e.target.value)
-                        }
-                        placeholder="Role (e.g., Charge Nurse)"
-                        className="w-full px-2.5 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                      <input
-                        type="text"
-                        value={st.signature}
-                        onChange={(e) =>
-                          updateStaffField(wk.weekNumber, stIdx, 'signature', e.target.value)
-                        }
-                        placeholder="Signature / Initials"
                         className="w-full px-2.5 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                       />
                       {canEdit && (

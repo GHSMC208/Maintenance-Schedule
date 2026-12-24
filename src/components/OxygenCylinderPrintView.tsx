@@ -441,7 +441,7 @@ function MonthlyCylinderStaffSignOffTable({ weeks }: { weeks: CylinderWeekPlan[]
   return (
     <div className="border border-slate-800">
       <div className="bg-[#0f3d56] text-white px-2.5 py-[2px] text-[8.5px] font-bold uppercase tracking-wide flex items-center justify-between">
-        <span>Assigned Staff Weekly Checking Roster &amp; Sign-Off</span>
+        <span>Assigned Staff Weekly Checking Roster</span>
         <span className="font-normal normal-case text-[8px] text-slate-200">
           Minimum 4 / Maximum 5 weekly assessments per month depending on scheduled day
         </span>
@@ -449,20 +449,14 @@ function MonthlyCylinderStaffSignOffTable({ weeks }: { weeks: CylinderWeekPlan[]
       <table className="w-full border-collapse text-[8px]">
         <thead>
           <tr className="bg-[#e8eff5] text-slate-900 font-bold">
-            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-center w-[10%]">
+            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-center w-[14%]">
               Week
             </th>
-            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-center w-[13%]">
+            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-center w-[18%]">
               Check Date
             </th>
-            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-left w-[35%]">
+            <th className="border-t border-slate-400 px-2 py-[2px] text-left">
               Assigned Staff Name(s)
-            </th>
-            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-left w-[22%]">
-              Role
-            </th>
-            <th className="border-t border-slate-400 px-2 py-[2px] text-center w-[20%]">
-              Signature
             </th>
           </tr>
         </thead>
@@ -471,17 +465,6 @@ function MonthlyCylinderStaffSignOffTable({ weeks }: { weeks: CylinderWeekPlan[]
             const active = wk.assignedStaff.filter((s) => s.staffName.trim());
             const names =
               active.length > 0 ? active.map((s) => s.staffName.trim()).join(', ') : '—';
-            const roles =
-              active.length > 0
-                ? active
-                    .map((s) => s.role.trim())
-                    .filter(Boolean)
-                    .join(', ') || 'Staff Nurse'
-                : '—';
-            const signs = active
-              .map((s) => s.signature.trim())
-              .filter(Boolean)
-              .join(', ');
 
             return (
               <tr key={`roster-w${wk.weekNumber}`} className="bg-white">
@@ -491,15 +474,7 @@ function MonthlyCylinderStaffSignOffTable({ weeks }: { weeks: CylinderWeekPlan[]
                 <td className="border-t border-r border-slate-400 px-2 py-[2px] text-center tabular-nums">
                   {formatDdMmYy(wk.checkDate)}
                 </td>
-                <td className="border-t border-r border-slate-400 px-2 py-[2px] font-medium">
-                  {names}
-                </td>
-                <td className="border-t border-r border-slate-400 px-2 py-[2px] text-slate-700">
-                  {roles}
-                </td>
-                <td className="border-t border-slate-400 px-2 py-[2px] text-center">
-                  {signs}
-                </td>
+                <td className="border-t border-slate-400 px-2 py-[2px] font-medium">{names}</td>
               </tr>
             );
           })}

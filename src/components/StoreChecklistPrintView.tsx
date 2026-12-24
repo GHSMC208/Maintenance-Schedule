@@ -690,14 +690,12 @@ function StoreCompactPanelTable({
 function StoreCompactSignOff({
   staffAssignments,
   singleStaffName,
-  singleSignature,
-  singleDate,
   portrait = false,
 }: {
   staffAssignments?: StoreStaffAssignment[];
   singleStaffName: string;
-  singleSignature: string;
-  singleDate: string;
+  singleSignature?: string;
+  singleDate?: string;
   portrait?: boolean;
 }) {
   const textSize = portrait ? 'text-[9px]' : 'text-[8px]';
@@ -711,28 +709,20 @@ function StoreCompactSignOff({
         <thead>
           <tr>
             <th
-              className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} text-left w-[42%]`}
+              className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} text-center w-[12%]`}
             >
-              Staff name
+              #
             </th>
-            <th
-              className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} text-center w-[32%]`}
-            >
-              Signature
-            </th>
-            <th
-              className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} text-center w-[26%]`}
-            >
-              Date
+            <th className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} text-left`}>
+              Assigned Staff Name
             </th>
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st) => (
+          {staffAssignments.map((st, idx) => (
             <tr key={st.id}>
-              <td className={`border border-black ${cellPad}`}>{st.staffName}</td>
-              <td className={`border border-black ${cellPad} text-center`}>{st.signature}</td>
-              <td className={`border border-black ${cellPad} text-center`}>{st.checkedDate}</td>
+              <td className={`border border-black ${cellPad} text-center font-mono`}>{idx + 1}</td>
+              <td className={`border border-black ${cellPad}`}>{st.staffName || '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -745,17 +735,9 @@ function StoreCompactSignOff({
       <tbody>
         <tr>
           <td className={`border border-black bg-[#d9d9d9] font-bold ${cellPad} w-[36%]`}>
-            Staff name
+            Assigned Staff Name
           </td>
-          <td className={`border border-black ${cellPad}`}>{singleStaffName}</td>
-        </tr>
-        <tr>
-          <td className={`border border-black bg-[#d9d9d9] font-bold ${cellPad}`}>Signature</td>
-          <td className={`border border-black ${cellPad}`}>{singleSignature}</td>
-        </tr>
-        <tr>
-          <td className={`border border-black bg-[#d9d9d9] font-bold ${cellPad}`}>Date</td>
-          <td className={`border border-black ${cellPad}`}>{singleDate}</td>
+          <td className={`border border-black ${cellPad}`}>{singleStaffName || '—'}</td>
         </tr>
       </tbody>
     </table>

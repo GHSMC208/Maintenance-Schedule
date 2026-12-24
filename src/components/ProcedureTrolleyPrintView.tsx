@@ -509,7 +509,7 @@ function TrolleyStaffSignOffTable({
   return (
     <div className="border border-slate-800">
       <div className="bg-[#0f3d56] text-white px-2.5 py-[2.5px] text-[8.5px] font-bold uppercase tracking-wide flex items-center justify-between">
-        <span>Assigned Staff Verification &amp; Sign-Off</span>
+        <span>Assigned Staff</span>
         <span className="font-normal normal-case text-[8px] text-slate-200">
           Verify stock count, package integrity &amp; dual expiry dates
         </span>
@@ -517,40 +517,22 @@ function TrolleyStaffSignOffTable({
       <table className="w-full border-collapse text-[8.5px]">
         <thead>
           <tr className="bg-[#e8eff5] text-slate-900 font-bold">
-            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-left w-[27%]">
-              Staff Name
+            <th className="border-t border-r border-slate-400 px-2 py-[2px] text-center w-[7%]">
+              #
             </th>
-            <th className="border-t border-r border-slate-400 px-1.5 py-[2px] text-left w-[20%]">
-              Role
-            </th>
-            <th className="border-t border-r border-slate-400 px-1.5 py-[2px] text-left w-[25%]">
-              Assigned Scope
-            </th>
-            <th className="border-t border-r border-slate-400 px-1.5 py-[2px] text-center w-[13%]">
-              Date
-            </th>
-            <th className="border-t border-slate-400 px-1.5 py-[2px] text-center w-[15%]">
-              Signature
+            <th className="border-t border-slate-400 px-2 py-[2px] text-left">
+              Assigned Staff Name
             </th>
           </tr>
         </thead>
         <tbody>
-          {staffAssignments.map((st) => (
+          {staffAssignments.map((st, idx) => (
             <tr key={st.id} className="bg-white">
-              <td className="border-t border-r border-slate-400 px-2 py-[2.5px] font-medium">
-                {st.staffName}
+              <td className="border-t border-r border-slate-400 px-2 py-[2.5px] text-center font-mono">
+                {idx + 1}
               </td>
-              <td className="border-t border-r border-slate-400 px-1.5 py-[2.5px] text-slate-700">
-                {st.role}
-              </td>
-              <td className="border-t border-r border-slate-400 px-1.5 py-[2.5px] text-slate-700">
-                {st.assignedSections}
-              </td>
-              <td className="border-t border-r border-slate-400 px-1.5 py-[2.5px] text-center tabular-nums">
-                {st.checkedDate}
-              </td>
-              <td className="border-t border-slate-400 px-1.5 py-[2.5px] text-center">
-                {st.signature}
+              <td className="border-t border-slate-400 px-2 py-[2.5px] font-medium">
+                {st.staffName || '—'}
               </td>
             </tr>
           ))}

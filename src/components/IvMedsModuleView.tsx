@@ -515,14 +515,12 @@ export function IvMedsModuleView({
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-medium text-slate-600">
                   <th className="py-2 px-2.5 w-10 text-center">#</th>
-                  <th className="py-2 px-2.5 min-w-[170px]">Staff Name</th>
-                  <th className="py-2 px-2.5 min-w-[140px]">Role</th>
-                  <th className="py-2 px-2.5 min-w-[200px]">Assigned List(s)</th>
-                  <th className="py-2 px-2.5 w-32 text-center">Date Checked</th>
-                  <th className="py-2 px-2.5 w-36 text-center">Signature</th>
-                  <th className="py-2 px-2 w-10 text-center">
-                    <span className="sr-only">Remove</span>
-                  </th>
+                  <th className="py-2 px-2.5">Assigned Staff Name</th>
+                  {canEdit && (
+                    <th className="py-2 px-2 w-10 text-center">
+                      <span className="sr-only">Remove</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -538,44 +536,8 @@ export function IvMedsModuleView({
                         className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                       />
                     </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.role}
-                        onChange={(e) => updateStaffField(idx, 'role', e.target.value)}
-                        placeholder="e.g., Charge Nurse / RN"
-                        className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.assignedLists}
-                        onChange={(e) => updateStaffField(idx, 'assignedLists', e.target.value)}
-                        placeholder="e.g., CAD & High-Alert / IV Fluids"
-                        className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.checkedDate}
-                        onChange={(e) => updateStaffField(idx, 'checkedDate', e.target.value)}
-                        placeholder="DD/MM/YYYY"
-                        className="w-full px-2 py-1 text-xs font-mono text-center border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.signature}
-                        onChange={(e) => updateStaffField(idx, 'signature', e.target.value)}
-                        placeholder="Sign / Initials"
-                        className="w-full px-2 py-1 text-xs text-center border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5 text-center">
-                      {canEdit && (
+                    {canEdit && (
+                      <td className="p-1.5 text-center">
                         <button
                           type="button"
                           onClick={() => removeStaffRow(idx)}
@@ -589,8 +551,8 @@ export function IvMedsModuleView({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      )}
-                    </td>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

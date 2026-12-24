@@ -1641,24 +1641,12 @@ export function InventoryModuleView({
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-medium text-slate-600">
                     <th className="py-2 px-2.5 w-10 text-center">#</th>
-                    <th className="py-2 px-2.5 min-w-[170px]">Staff Name</th>
-                    <th className="py-2 px-2.5 min-w-[140px]">Role</th>
-                    <th className="py-2 px-2.5 min-w-[210px]">
-                      {isProcedureTrolley
-                        ? 'Assigned Rows / Scope'
-                        : isPrepRoom
-                          ? 'Assigned Room / Scope'
-                          : isBloodTrolley
-                            ? 'Assigned Drawers / Scope'
-                            : isEquipmentModule
-                              ? 'Assigned Tables / Scope'
-                              : 'Assigned Categories'}
-                    </th>
-                    <th className="py-2 px-2.5 w-32 text-center">Date Checked</th>
-                    <th className="py-2 px-2.5 w-36 text-center">Signature</th>
-                    <th className="py-2 px-2 w-10 text-center">
-                      <span className="sr-only">Remove</span>
-                    </th>
+                    <th className="py-2 px-2.5">Assigned Staff Name</th>
+                    {canEdit && (
+                      <th className="py-2 px-2 w-10 text-center">
+                        <span className="sr-only">Remove</span>
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -1674,89 +1662,31 @@ export function InventoryModuleView({
                           className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                         />
                       </td>
-                      <td className="p-1.5">
-                        <input
-                          type="text"
-                          value={st.role}
-                          onChange={(e) => updateSectionStaffField(idx, 'role', e.target.value)}
-                          placeholder={
-                            isProcedureTrolley || isBloodTrolley
-                              ? 'e.g., Staff Nurse / Trolley Lead'
-                              : isPrepRoom
-                                ? 'e.g., Staff Nurse / CCU or SD Lead'
-                                : isEquipmentModule
-                                  ? 'e.g., Staff Nurse / Equipment Lead'
-                                  : 'e.g., Staff Nurse / Storekeeper'
-                          }
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                      </td>
-                      <td className="p-1.5">
-                        <input
-                          type="text"
-                          value={st.assignedSections}
-                          onChange={(e) =>
-                            updateSectionStaffField(idx, 'assignedSections', e.target.value)
-                          }
-                          placeholder={
-                            isProcedureTrolley
-                              ? 'e.g., All Items (No. 1–42)'
-                              : isPrepRoom
-                                ? 'e.g., CCU Prep Room (No. 1–38) / SD Prep Room'
-                                : isBloodTrolley
-                                  ? 'e.g., CCU / SD — All Drawers (1st – 4th Drawer)'
-                                  : isEquipmentModule
-                                    ? 'e.g., Tables 1–5 (Beds, Monitors, Central)'
-                                    : 'e.g., Surgical Disposable & Dressing'
-                          }
-                          className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                        />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.checkedDate}
-                        onChange={(e) =>
-                          updateSectionStaffField(idx, 'checkedDate', e.target.value)
-                        }
-                        placeholder="DD/MM/YYYY"
-                        className="w-full px-2 py-1 text-xs font-mono text-center border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        value={st.signature}
-                        onChange={(e) => updateSectionStaffField(idx, 'signature', e.target.value)}
-                        placeholder="Sign / Initials"
-                        className="w-full px-2 py-1 text-xs text-center border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                    </td>
-                    <td className="p-1.5 text-center">
                       {canEdit && (
-                        <button
-                          type="button"
-                          onClick={() => removeSectionStaffRow(idx)}
-                          disabled={sectionStaffAssignments.length <= 1}
-                          title={
-                            sectionStaffAssignments.length <= 1
-                              ? 'At least 1 assigned staff required'
-                              : 'Remove staff member'
-                          }
-                          className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:pointer-events-none rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <td className="p-1.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => removeSectionStaffRow(idx)}
+                            disabled={sectionStaffAssignments.length <= 1}
+                            title={
+                              sectionStaffAssignments.length <= 1
+                                ? 'At least 1 assigned staff required'
+                                : 'Remove staff member'
+                            }
+                            className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:pointer-events-none rounded cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        </ReadOnlySurface>
-      )}
+          </ReadOnlySurface>
+        )}
 
       {/* Filter & Inventory Grid */}
       {isStore ? (
