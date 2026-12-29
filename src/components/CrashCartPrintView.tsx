@@ -15,14 +15,14 @@ function OfficialHeader() {
       <img
         src="/assets/gov_hospitals_header.png"
         alt="Government Hospitals"
-        className="h-[46px] w-auto object-contain"
+        className="h-[52px] w-auto object-contain"
       />
     </div>
   );
 }
 
 const UNIFIED_EXPIRY_TEXT_CLASS =
-  'appendix2-sans text-[9.5px] font-bold leading-tight tracking-[0.01em] tabular-nums';
+  'appendix2-sans text-[8.5pt] font-bold leading-[1.1] tracking-[0.01em] tabular-nums';
 
 function slotHighlightClass(slotValue: string, refDate: string): string {
   const sev = getCrashCartSlotExpirySeverity(slotValue, refDate);
@@ -56,7 +56,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
   const totalCells = Math.ceil(count / cols) * cols;
   const rows = totalCells / cols;
   const gridColClass = cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
-  const cellMinH = compact ? 'min-h-[15px]' : 'min-h-[16px]';
+  const cellMinH = compact ? 'min-h-[16px]' : 'min-h-[18px]';
 
   return (
     <div className={`grid ${gridColClass} h-full`}>
@@ -69,7 +69,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${cellMinH} flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${cellMinH} flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -80,7 +80,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
 }
 
 function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
-  const minH = compact ? 'min-h-[16px]' : 'min-h-[19px]';
+  const minH = compact ? 'min-h-[17px]' : 'min-h-[21px]';
 
   if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
     return renderDynamicExpiryGrid(item.slots, refDate, compact);
@@ -127,7 +127,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${idx < 2 ? 'border-r border-black ' : ''}px-1 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${idx < 2 ? 'border-r border-black ' : ''}px-0.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -147,7 +147,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[15px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${borderRight}${borderBottom}px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -167,7 +167,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[15px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}px-0.5 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -185,14 +185,14 @@ function renderPage23ExpiryGrid(item: CrashCartItemRow, refDate: string, compact
     const v0 = normalizeDatesInText(item.slots[0] || '');
     const v1 = normalizeDatesInText(item.slots[1] || '');
     return (
-      <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[16px]' : 'min-h-[18px]'}`}>
+      <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[17px]' : 'min-h-[19px]'}`}>
         <div
-          className={`border-r border-black px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
+          className={`border-r border-black px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
         >
           {v0}
         </div>
         <div
-          className={`px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
+          className={`px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
         >
           {v1}
         </div>
@@ -221,32 +221,34 @@ function SectionTablePage1({
         <tr>
           <td
             rowSpan={rows.length + 1}
-            className="border border-black w-[38px] p-1 text-center align-middle"
+            className="border border-black w-[36px] p-0.5 text-center align-middle"
           >
-            <div className="appendix2-vertical text-[9.5px] font-bold leading-tight mx-auto whitespace-pre-line">
+            <div className="appendix2-vertical text-[9pt] font-bold leading-tight mx-auto whitespace-pre-line">
               {sideLabel}
             </div>
           </td>
-          <th className="border border-black w-[24px] px-1 py-1 text-[9.5px] font-bold text-left">
+          <th className="border border-black w-[22px] px-1 py-0.5 text-[7pt] font-bold text-left">
             No
           </th>
-          <th className="border border-black px-1.5 py-1 text-[10.5px] font-bold text-left">
+          <th className="border border-black px-1.5 py-0.5 text-[11pt] font-bold text-left leading-tight">
             {itemHeader}
           </th>
-          <th className="border border-black w-[74px] px-1 py-1 text-[9.5px] font-bold text-center">
+          <th className="border border-black w-[66px] px-1 py-0.5 text-[8.5pt] font-bold text-center">
             Quantity
           </th>
-          <th className="border border-black w-[225px] px-1 py-1 text-[9.5px] font-bold text-center">
+          <th className="border border-black w-[215px] px-1 py-0.5 text-[8.5pt] font-bold text-center">
             Expiry Date
           </th>
         </tr>
         {rows.map((row) => (
           <tr key={row.id}>
-            <td className="border border-black px-1 py-0.5 text-[8.5px] align-top">{row.no}</td>
-            <td className="border border-black px-1.5 py-0.5 text-[10.5px] leading-snug align-middle">
+            <td className="border border-black px-1 py-[1.5px] text-[7pt] font-bold align-top">
+              {row.no}
+            </td>
+            <td className="border border-black px-1.5 py-[1.5px] text-[11pt] leading-[1.15] align-middle">
               {row.name}
             </td>
-            <td className="border border-black px-1 py-0.5 text-[10px] text-center leading-tight align-middle">
+            <td className="border border-black px-1 py-[1.5px] text-[10pt] text-center leading-tight align-middle">
               {row.quantity}
             </td>
             <td className="border border-black p-0 align-middle">
@@ -276,8 +278,8 @@ function SectionTableMulti({
   compact?: boolean;
   flexGrowClass?: string;
 }) {
-  const cellPy = compact ? 'py-[1px]' : 'py-[2px]';
-  const itemText = compact ? 'text-[9.2px] leading-[1.15]' : 'text-[9.8px] leading-tight';
+  const cellPy = compact ? 'py-[0.5px]' : 'py-[1.5px]';
+  const itemText = compact ? 'text-[10.5pt] leading-[1.1]' : 'text-[11pt] leading-[1.14]';
 
   return (
     <table className={`w-full border-collapse border border-black ${flexGrowClass}`}>
@@ -288,20 +290,20 @@ function SectionTableMulti({
               rowSpan={rows.length + 1}
               className="border border-black w-[34px] p-0.5 text-center align-middle"
             >
-              <div className="appendix2-vertical text-[9px] font-bold leading-tight mx-auto whitespace-pre-line">
+              <div className="appendix2-vertical text-[9pt] font-bold leading-tight mx-auto whitespace-pre-line">
                 {sideLabel}
               </div>
             </td>
-            <th className="border border-black w-[22px] px-1 py-[2px] text-[9px] font-bold text-left">
+            <th className="border border-black w-[22px] px-1 py-[1.5px] text-[7pt] font-bold text-left">
               No
             </th>
-            <th className="border border-black px-1.5 py-[2px] text-[10px] font-bold text-left">
+            <th className="border border-black px-1.5 py-[1.5px] text-[11pt] font-bold text-left leading-tight">
               {itemHeader}
             </th>
-            <th className="border border-black w-[64px] px-1 py-[2px] text-[9px] font-bold text-center">
+            <th className="border border-black w-[58px] px-1 py-[1.5px] text-[8.5pt] font-bold text-center">
               Quantity
             </th>
-            <th className="border border-black w-[245px] px-1 py-[2px] text-[9px] font-bold text-center">
+            <th className="border border-black w-[225px] px-1 py-[1.5px] text-[8.5pt] font-bold text-center">
               Expiry Date
             </th>
           </tr>
@@ -313,12 +315,14 @@ function SectionTableMulti({
                 rowSpan={rows.length}
                 className="border border-black w-[34px] p-0.5 text-center align-middle"
               >
-                <div className="appendix2-vertical text-[9px] font-bold leading-tight mx-auto whitespace-pre-line">
+                <div className="appendix2-vertical text-[9pt] font-bold leading-tight mx-auto whitespace-pre-line">
                   {sideLabel}
                 </div>
               </td>
             )}
-            <td className={`border border-black w-[22px] px-1 ${cellPy} text-[8px] align-top`}>
+            <td
+              className={`border border-black w-[22px] px-1 ${cellPy} text-[7pt] font-bold align-top`}
+            >
               {row.no}
             </td>
             <td className="border border-black p-0 align-middle">
@@ -327,18 +331,20 @@ function SectionTableMulti({
                   <div className={`px-1.5 ${cellPy} ${itemText} border-b border-black`}>
                     {row.name}
                   </div>
-                  <div className="px-1.5 py-[1px] text-[8px] font-bold leading-tight">Expiry</div>
+                  <div className="px-1.5 py-[0.5px] text-[7.5pt] font-bold leading-tight">
+                    Expiry
+                  </div>
                 </div>
               ) : (
                 <div className={`px-1.5 ${cellPy} ${itemText}`}>{row.name}</div>
               )}
             </td>
             <td
-              className={`border border-black w-[64px] px-1 ${cellPy} text-[9px] text-center leading-tight align-middle`}
+              className={`border border-black w-[58px] px-1 ${cellPy} text-[10pt] text-center leading-tight align-middle`}
             >
               {row.quantity}
             </td>
-            <td className="border border-black w-[245px] p-0 align-middle">
+            <td className="border border-black w-[225px] p-0 align-middle">
               {renderPage23ExpiryGrid(row, refDate, compact)}
             </td>
           </tr>
@@ -360,37 +366,37 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
         <OfficialHeader />
 
         <div className="mb-0.5 shrink-0">
-          <div className="text-[11px] font-bold underline">Appendix 2</div>
+          <div className="text-[11pt] font-bold underline leading-tight">Appendix 2</div>
         </div>
-        <div className="text-center text-[12px] mb-1.5 shrink-0">
+        <div className="text-center text-[11pt] mb-1.5 shrink-0 leading-tight">
           Checklist Template – For Crash Cart &amp; Defibrillator - Adult/Pediatric
         </div>
 
         {/* Date / Next Due / Defib / Lock Number row */}
-        <div className="flex items-center justify-between text-[11px] mb-1.5 gap-2 shrink-0">
+        <div className="flex items-center justify-between text-[11pt] mb-1.5 gap-2 shrink-0 leading-tight">
           <div className="flex items-center gap-4">
             <span>
               Date:{' '}
-              <span className="appendix2-sans text-[10.5px] ml-1">
+              <span className="appendix2-sans text-[9.5pt] ml-1">
                 {normalizeDatesInText(cart.checkDate)}
               </span>
             </span>
             <span>
               Next Due:{' '}
-              <span className="appendix2-sans text-[10.5px] ml-1">
+              <span className="appendix2-sans text-[9.5pt] ml-1">
                 {normalizeDatesInText(cart.nextDueDate)}
               </span>
             </span>
             <span>
               Defib:{' '}
-              <span className="appendix2-sans font-semibold text-[10.5px] ml-2">
+              <span className="appendix2-sans font-semibold text-[9.5pt] ml-1.5">
                 {cart.defibLabel}
               </span>
             </span>
           </div>
-          <div className="border border-black px-2 py-0.5 text-[11px] min-w-[230px]">
+          <div className="border border-black px-2 py-0.5 text-[11pt] min-w-[225px]">
             Lock number:{' '}
-            <span className="appendix2-sans text-[10.5px] ml-1">{cart.lockNumber}</span>
+            <span className="appendix2-sans text-[9.5pt] ml-1">{cart.lockNumber}</span>
           </div>
         </div>
 
@@ -398,22 +404,22 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
         <table className="w-full border-collapse border border-black mb-1.5 shrink-0">
           <tbody>
             <tr>
-              <td className="border border-black w-[26px] text-center text-[10.5px] appendix2-sans py-0.5">
+              <td className="border border-black w-[26px] text-center text-[10pt] appendix2-sans py-0.5">
                 {cart.weeklyCheck ? 'X' : ''}
               </td>
-              <td className="border border-black px-2 py-0.5 text-[11px] font-bold w-[30%]">
+              <td className="border border-black px-2 py-0.5 text-[11pt] font-bold w-[30%] leading-tight">
                 Weekly Check
               </td>
-              <td className="border border-black w-[26px] text-center text-[10.5px] appendix2-sans py-0.5">
+              <td className="border border-black w-[26px] text-center text-[10pt] appendix2-sans py-0.5">
                 {cart.followingUse ? 'X' : ''}
               </td>
-              <td className="border border-black px-2 py-0.5 text-[11px] font-bold w-[30%]">
+              <td className="border border-black px-2 py-0.5 text-[11pt] font-bold w-[30%] leading-tight">
                 Following Use
               </td>
-              <td className="border border-black w-[26px] text-center text-[10.5px] appendix2-sans py-0.5">
+              <td className="border border-black w-[26px] text-center text-[10pt] appendix2-sans py-0.5">
                 {cart.lockNotIntact ? 'X' : ''}
               </td>
-              <td className="border border-black px-2 py-0.5 text-[11px] font-bold">
+              <td className="border border-black px-2 py-0.5 text-[11pt] font-bold leading-tight">
                 Lock Not Intact
               </td>
             </tr>
@@ -528,49 +534,49 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
           />
 
           {/* Comments & Sign-Off Boxes */}
-          <table className="w-full border-collapse border border-black text-[10px] shrink-0">
+          <table className="w-full border-collapse border border-black text-[11pt] shrink-0">
             <tbody>
               <tr>
-                <td className="border border-black p-1.5 align-top w-[68%] h-[64px]">
-                  <div className="font-normal">Comments:</div>
-                  <div className="appendix2-sans text-[8px] leading-snug mt-0.5">
+                <td className="border border-black p-1.5 align-top w-[68%] h-[62px]">
+                  <div className="font-normal leading-tight">Comments:</div>
+                  <div className="appendix2-sans text-[8pt] leading-snug mt-0.5">
                     {cart.staffNurseComment}
                   </div>
                 </td>
-                <td className="border border-black p-1.5 text-center align-middle w-[16%] text-[8.5px] leading-tight">
+                <td className="border border-black p-1.5 text-center align-middle w-[16%] text-[8.5pt] leading-tight">
                   Staff Nurse Name &amp; Signature
                 </td>
-                <td className="border border-black p-1.5 align-top w-[16%] appendix2-sans text-[9px]">
+                <td className="border border-black p-1.5 align-top w-[16%] appendix2-sans text-[9pt]">
                   {cart.staffNurseName}
                 </td>
               </tr>
 
               <tr>
-                <td className="border border-black p-1.5 align-top h-[48px]">
-                  <div>Comments:</div>
-                  <div className="appendix2-sans text-[8px] leading-snug mt-0.5">
+                <td className="border border-black p-1.5 align-top h-[46px]">
+                  <div className="leading-tight">Comments:</div>
+                  <div className="appendix2-sans text-[8pt] leading-snug mt-0.5">
                     {cart.supervisorComment}
                   </div>
                 </td>
-                <td className="border border-black p-1.5 text-center align-middle text-[8.5px] leading-tight">
+                <td className="border border-black p-1.5 text-center align-middle text-[8.5pt] leading-tight">
                   Nurse Supervisor Name and Signature
                 </td>
-                <td className="border border-black p-1.5 align-top appendix2-sans text-[9px]">
+                <td className="border border-black p-1.5 align-top appendix2-sans text-[9pt]">
                   {cart.supervisorName}
                 </td>
               </tr>
 
               <tr>
-                <td className="border border-black p-1.5 align-top h-[48px]">
-                  <div>Comments:</div>
-                  <div className="appendix2-sans text-[8px] leading-snug mt-0.5">
+                <td className="border border-black p-1.5 align-top h-[46px]">
+                  <div className="leading-tight">Comments:</div>
+                  <div className="appendix2-sans text-[8pt] leading-snug mt-0.5">
                     {cart.headNurseComment}
                   </div>
                 </td>
-                <td className="border border-black p-1.5 text-center align-middle text-[8.5px] leading-tight">
+                <td className="border border-black p-1.5 text-center align-middle text-[8.5pt] leading-tight">
                   Head Nurse Name and Signature
                 </td>
-                <td className="border border-black p-1.5 align-top appendix2-sans text-[9px]">
+                <td className="border border-black p-1.5 align-top appendix2-sans text-[9pt]">
                   {cart.headNurseName}
                 </td>
               </tr>
@@ -578,7 +584,7 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
           </table>
 
           {cart.staffCommentsContinued && (
-            <div className="appendix2-sans text-[8px] leading-snug shrink-0">
+            <div className="appendix2-sans text-[8pt] leading-snug shrink-0">
               Staff comments continued: {cart.staffCommentsContinued}
             </div>
           )}
@@ -589,24 +595,24 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
       <div className="appendix2-page bg-white border border-slate-300 shadow-sm mx-auto">
         <OfficialHeader />
 
-        <table className="w-full border-collapse border border-black mt-3 text-[11px]">
+        <table className="w-full border-collapse border border-black mt-3 text-[11pt]">
           <tbody>
             <tr>
               <td className="border border-black p-3">
                 <div className="mb-4">
                   Pharmacist name (Monthly Check):{' '}
-                  <span className="appendix2-sans text-[10.5px] ml-2">{cart.pharmacistName}</span>
+                  <span className="appendix2-sans text-[10pt] ml-2">{cart.pharmacistName}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     Signature:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-2">
+                    <span className="appendix2-sans text-[10pt] ml-2">
                       {cart.pharmacistSignature}
                     </span>
                   </div>
                   <div className="min-w-[200px]">
                     Date:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-3">
+                    <span className="appendix2-sans text-[10pt] ml-3">
                       {cart.pharmacistDate || '/       /'}
                     </span>
                   </div>
@@ -618,18 +624,18 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
               <td className="border border-black p-3">
                 <div className="mb-4">
                   Medical Equipment Staff Name (Twice a year and whenever required):{' '}
-                  <span className="appendix2-sans text-[10.5px] ml-2">{cart.biomedName}</span>
+                  <span className="appendix2-sans text-[10pt] ml-2">{cart.biomedName}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     Signature:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-2">
+                    <span className="appendix2-sans text-[10pt] ml-2">
                       {cart.biomedSignature}
                     </span>
                   </div>
                   <div className="min-w-[200px]">
                     Date:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-3">
+                    <span className="appendix2-sans text-[10pt] ml-3">
                       {cart.biomedDate || '/       /'}
                     </span>
                   </div>
@@ -641,18 +647,18 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
               <td className="border border-black p-3">
                 <div className="mb-4">
                   Quality Management Nursing Staff Name (Twice a year and whenever required):{' '}
-                  <span className="appendix2-sans text-[10.5px] ml-2">{cart.qualityNurseName}</span>
+                  <span className="appendix2-sans text-[10pt] ml-2">{cart.qualityNurseName}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     Signature:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-2">
+                    <span className="appendix2-sans text-[10pt] ml-2">
                       {cart.qualityNurseSignature}
                     </span>
                   </div>
                   <div className="min-w-[200px]">
                     Date:{' '}
-                    <span className="appendix2-sans text-[10.5px] ml-3">
+                    <span className="appendix2-sans text-[10pt] ml-3">
                       {cart.qualityNurseDate || '/       /'}
                     </span>
                   </div>
