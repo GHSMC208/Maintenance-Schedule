@@ -21,8 +21,56 @@ function OfficialHeader() {
   );
 }
 
-const UNIFIED_EXPIRY_TEXT_CLASS =
-  'appendix2-sans text-[8.5pt] font-bold leading-[1.1] tracking-[0.01em] tabular-nums';
+const BASE_EXPIRY_TEXT_CLASS =
+  'appendix2-sans font-bold leading-[1.1] tracking-[0.01em] tabular-nums';
+
+const EXPIRY_FONT_STEPS: { pt: number; cls: string }[] = [
+  { pt: 8.5, cls: 'text-[8.5pt]' },
+  { pt: 8.25, cls: 'text-[8.25pt]' },
+  { pt: 8, cls: 'text-[8pt]' },
+  { pt: 7.75, cls: 'text-[7.75pt]' },
+  { pt: 7.5, cls: 'text-[7.5pt]' },
+  { pt: 7.25, cls: 'text-[7.25pt]' },
+  { pt: 7, cls: 'text-[7pt]' },
+  { pt: 6.75, cls: 'text-[6.75pt]' },
+  { pt: 6.5, cls: 'text-[6.5pt]' },
+  { pt: 6.25, cls: 'text-[6.25pt]' },
+  { pt: 6, cls: 'text-[6pt]' },
+  { pt: 5.75, cls: 'text-[5.75pt]' },
+  { pt: 5.5, cls: 'text-[5.5pt]' },
+];
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+
+function measureBoldArialWidthPx(text: string, pt: number): number {
+  if (!text) return 0;
+  if (measureCtx === undefined) {
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      measureCtx = canvas.getContext('2d');
+    } else {
+      measureCtx = null;
+    }
+  }
+  if (measureCtx) {
+    measureCtx.font = `700 ${pt}pt Arial, Helvetica, sans-serif`;
+    // Account for slight letter-spacing (0.01em) and print raster rounding
+    return measureCtx.measureText(text).width * 1.03;
+  }
+  return text.length * pt * 0.78;
+}
+
+function getFittedExpiryClass(val: string, availableWidthPx: number): string {
+  const clean = val.trim();
+  if (!clean) return `${BASE_EXPIRY_TEXT_CLASS} text-[8.5pt] whitespace-nowrap`;
+
+  for (const step of EXPIRY_FONT_STEPS) {
+    if (measureBoldArialWidthPx(clean, step.pt) <= availableWidthPx) {
+      return `${BASE_EXPIRY_TEXT_CLASS} ${step.cls} whitespace-nowrap`;
+    }
+  }
+  return `${BASE_EXPIRY_TEXT_CLASS} text-[5.5pt] whitespace-normal break-words`;
+}
 
 function slotHighlightClass(slotValue: string, refDate: string): string {
   const sev = getCrashCartSlotExpirySeverity(slotValue, refDate);
@@ -50,13 +98,19 @@ function getDefaultSlotCount(cellLayout: CrashCartItemRow['cellLayout']): number
   }
 }
 
-function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = false) {
+function renderDynamicExpiryGrid(
+  slots: string[],
+  refDate: string,
+  compact = false,
+  colWidthPx = 225
+) {
   const count = slots.length;
   const cols = count <= 2 ? 2 : count === 4 ? 2 : 3;
   const totalCells = Math.ceil(count / cols) * cols;
   const rows = totalCells / cols;
   const gridColClass = cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
   const cellMinH = compact ? 'min-h-[16px]' : 'min-h-[18px]';
+  const cellAvailPx = Math.max(36, Math.floor(colWidthPx / cols) - 7);
 
   return (
     <div className={`grid ${gridColClass} h-full`}>
@@ -69,7 +123,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${cellMinH} flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}min-w-0 overflow-hidden px-0.5 py-[1px] ${getFittedExpiryClass(val, cellAvailPx)} text-center ${cellMinH} flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -79,19 +133,25 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
   );
 }
 
-function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
+function renderExpiryGrid(
+  item: CrashCartItemRow,
+  refDate: string,
+  compact = false,
+  colWidthPx = 215
+) {
   const minH = compact ? 'min-h-[17px]' : 'min-h-[21px]';
 
   if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
-    return renderDynamicExpiryGrid(item.slots, refDate, compact);
+    return renderDynamicExpiryGrid(item.slots, refDate, compact, colWidthPx);
   }
 
   if (item.cellLayout === 'single') {
     const val = normalizeDatesInText(item.slots[0] || '');
     const hl = slotHighlightClass(val, refDate);
+    const availPx = colWidthPx - 12;
     return (
       <div
-        className={`px-1.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${minH} h-full flex items-center justify-center ${hl}`}
+        className={`min-w-0 overflow-hidden px-1.5 py-0.5 ${getFittedExpiryClass(val, availPx)} text-center ${minH} h-full flex items-center justify-center ${hl}`}
       >
         {val}
       </div>
@@ -103,15 +163,17 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
     const v1 = normalizeDatesInText(item.slots[1] || '');
     const hl0 = slotHighlightClass(v0, refDate);
     const hl1 = slotHighlightClass(v1, refDate);
+    const leftAvailPx = Math.floor((colWidthPx * 9) / 12) - 12;
+    const rightAvailPx = Math.floor((colWidthPx * 3) / 12) - 8;
     return (
       <div className={`grid grid-cols-12 h-full ${minH}`}>
         <div
-          className={`col-span-9 border-r border-black px-1.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${hl0}`}
+          className={`col-span-9 min-w-0 overflow-hidden border-r border-black px-1.5 py-0.5 ${getFittedExpiryClass(v0, leftAvailPx)} text-center flex items-center justify-center ${hl0}`}
         >
           {v0}
         </div>
         <div
-          className={`col-span-3 px-1 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${hl1}`}
+          className={`col-span-3 min-w-0 overflow-hidden px-1 py-0.5 ${getFittedExpiryClass(v1, rightAvailPx)} text-center flex items-center justify-center ${hl1}`}
         >
           {v1}
         </div>
@@ -120,6 +182,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
   }
 
   if (item.cellLayout === 'triple') {
+    const availPx = Math.floor(colWidthPx / 3) - 6;
     return (
       <div className={`grid grid-cols-3 h-full ${minH}`}>
         {[0, 1, 2].map((idx) => {
@@ -127,7 +190,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${idx < 2 ? 'border-r border-black ' : ''}px-0.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${idx < 2 ? 'border-r border-black ' : ''}min-w-0 overflow-hidden px-0.5 py-0.5 ${getFittedExpiryClass(val, availPx)} text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -138,6 +201,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
   }
 
   if (item.cellLayout === 'split-2x2') {
+    const availPx = Math.floor(colWidthPx / 2) - 8;
     return (
       <div className="grid grid-cols-2 h-full">
         {[0, 1, 2, 3].map((idx) => {
@@ -147,7 +211,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${borderRight}${borderBottom}px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${borderRight}${borderBottom}min-w-0 overflow-hidden px-1 py-[1px] ${getFittedExpiryClass(val, availPx)} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -158,6 +222,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
   }
 
   // split-2x3
+  const availPx = Math.floor(colWidthPx / 3) - 6;
   return (
     <div className="grid grid-cols-3 h-full">
       {[0, 1, 2, 3, 4, 5].map((idx) => {
@@ -167,7 +232,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-0.5 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}min-w-0 overflow-hidden px-0.5 py-[1px] ${getFittedExpiryClass(val, availPx)} text-center min-h-[16px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -178,28 +243,30 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
 }
 
 function renderPage23ExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
+  const colWidthPx = 225;
   if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
-    return renderDynamicExpiryGrid(item.slots, refDate, compact);
+    return renderDynamicExpiryGrid(item.slots, refDate, compact, colWidthPx);
   }
   if (item.cellLayout === 'pair') {
     const v0 = normalizeDatesInText(item.slots[0] || '');
     const v1 = normalizeDatesInText(item.slots[1] || '');
+    const availPx = Math.floor(colWidthPx / 2) - 8;
     return (
       <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[17px]' : 'min-h-[19px]'}`}>
         <div
-          className={`border-r border-black px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
+          className={`min-w-0 overflow-hidden border-r border-black px-1 py-[1px] ${getFittedExpiryClass(v0, availPx)} text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
         >
           {v0}
         </div>
         <div
-          className={`px-1 py-[1px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
+          className={`min-w-0 overflow-hidden px-1 py-[1px] ${getFittedExpiryClass(v1, availPx)} text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
         >
           {v1}
         </div>
       </div>
     );
   }
-  return renderExpiryGrid(item, refDate, compact);
+  return renderExpiryGrid(item, refDate, compact, colWidthPx);
 }
 
 function SectionTablePage1({
@@ -251,8 +318,8 @@ function SectionTablePage1({
             <td className="border border-black px-1 py-[1.5px] text-[10pt] text-center leading-tight align-middle">
               {row.quantity}
             </td>
-            <td className="border border-black p-0 align-middle">
-              {renderExpiryGrid(row, refDate, false)}
+            <td className="border border-black w-[215px] p-0 align-middle">
+              {renderExpiryGrid(row, refDate, false, 215)}
             </td>
           </tr>
         ))}
