@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, FileEdit, Lock, Plus, Printer, Search } from 'lucide-react';
+import { CheckCircle2, Eye, FileEdit, Lock, Plus, Printer, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PermissionLevel } from '../types/auth';
 import type { CrashCartChecklist, CrashCartItemRow } from '../types/ward';
@@ -18,7 +18,26 @@ interface CrashCartViewProps {
   permission?: PermissionLevel;
   onUpdateCart: (cartId: string, patch: Partial<CrashCartChecklist>) => void;
   onUpdateSlot: (cartId: string, itemId: string, slotIdx: number, value: string) => void;
+  onAddSlot: (cartId: string, itemId: string) => void;
+  onRemoveSlot: (cartId: string, itemId: string, slotIdx: number) => void;
   onAddCart: (defibLabel: string) => string;
+}
+
+const MAX_SLOTS_PER_ITEM = 12;
+
+function getDefaultSlotCount(cellLayout: CrashCartItemRow['cellLayout']): number {
+  switch (cellLayout) {
+    case 'single':
+      return 1;
+    case 'pair':
+      return 2;
+    case 'triple':
+      return 3;
+    case 'split-2x2':
+      return 4;
+    case 'split-2x3':
+      return 6;
+  }
 }
 
 const SECTION_META: { id: CrashCartItemRow['sectionId'] | 'all' | 'signoffs'; label: string }[] = [
@@ -49,6 +68,8 @@ export function CrashCartView({
   permission = 'full',
   onUpdateCart,
   onUpdateSlot,
+  onAddSlot,
+  onRemoveSlot,
   onAddCart,
 }: CrashCartViewProps) {
   const canEdit = permission === 'edit' || permission === 'full';
@@ -399,47 +420,107 @@ export function CrashCartView({
                               {item.quantity || '—'}
                             </td>
                             <td className="py-2 px-3 align-top">
-                              <div
-                                className={`grid gap-1.5 ${
+                              {(() => {
+                                const defaultCount = getDefaultSlotCount(item.cellLayout);
+                                const canAddMore = canEdit && item.slots.length < MAX_SLOTS_PER_ITEM;
+                                const gridCols =
                                   item.slots.length === 1
                                     ? 'grid-cols-1 max-w-xs'
-                                    : item.slots.length === 2
+                                    : item.slots.length === 2 || item.slots.length === 4
                                       ? 'grid-cols-2'
-                                      : item.slots.length === 4
-                                        ? 'grid-cols-2'
-                                        : 'grid-cols-3'
-                                }`}
-                              >
-                                {item.slots.map((val, idx) => {
-                                  const sev = getCrashCartSlotExpirySeverity(val, refDate);
-                                  const slotClass =
-                                    sev === 'expired'
-                                      ? 'bg-rose-100 border-rose-400 text-rose-900 font-semibold'
-                                      : sev === 'near-3m'
-                                        ? 'bg-amber-100 border-amber-400 text-amber-950 font-semibold'
-                                        : 'bg-white border-slate-200';
-                                  return (
-                                    <input
-                                      key={`${item.id}-${idx}`}
-                                      type="text"
-                                      value={val}
-                                      onChange={(e) =>
-                                        onUpdateSlot(activeCart.id, item.id, idx, e.target.value)
-                                      }
-                                      onBlur={(e) =>
-                                        onUpdateSlot(
-                                          activeCart.id,
-                                          item.id,
-                                          idx,
-                                          autoCorrectDateInput(e.target.value, 'multi-text')
-                                        )
-                                      }
-                                      placeholder={`Slot ${idx + 1}`}
-                                      className={`px-2 py-1 text-xs font-mono border rounded focus:outline-none focus:ring-2 focus:ring-teal-700 ${slotClass}`}
-                                    />
-                                  );
-                                })}
-                              </div>
+                                      : 'grid-cols-3';
+
+                                return (
+                                  <div className="space-y-1.5">
+                                    <div className={`grid gap-1.5 ${gridCols}`}>
+                                      {item.slots.map((val, idx) => {
+                                        const sev = getCrashCartSlotExpirySeverity(val, refDate);
+                                        const isExtraSlot = idx >= defaultCount;
+                                        const slotClass =
+                                          sev === 'expired'
+                                            ? 'bg-rose-100 border-rose-400 text-rose-900 font-semibold'
+                                            : sev === 'near-3m'
+                                              ? 'bg-amber-100 border-amber-400 text-amber-950 font-semibold'
+                                              : 'bg-white border-slate-200';
+                                        return (
+                                          <div
+                                            key={`${item.id}-${idx}`}
+                                            className="relative flex items-center"
+                                          >
+                                            <input
+                                              type="text"
+                                              value={val}
+                                              onChange={(e) =>
+                                                onUpdateSlot(
+                                                  activeCart.id,
+                                                  item.id,
+                                                  idx,
+                                                  e.target.value
+                                                )
+                                              }
+                                              onBlur={(e) =>
+                                                onUpdateSlot(
+                                                  activeCart.id,
+                                                  item.id,
+                                                  idx,
+                                                  autoCorrectDateInput(e.target.value, 'multi-text')
+                                                )
+                                              }
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                  onUpdateSlot(
+                                                    activeCart.id,
+                                                    item.id,
+                                                    idx,
+                                                    autoCorrectDateInput(
+                                                      e.currentTarget.value,
+                                                      'multi-text'
+                                                    )
+                                                  );
+                                                }
+                                              }}
+                                              placeholder={`Slot ${idx + 1}`}
+                                              className={`w-full px-2 py-1 text-xs font-mono border rounded focus:outline-none focus:ring-2 focus:ring-teal-700 ${
+                                                isExtraSlot && canEdit ? 'pr-6' : ''
+                                              } ${slotClass}`}
+                                            />
+                                            {isExtraSlot && canEdit && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  onRemoveSlot(activeCart.id, item.id, idx)
+                                                }
+                                                title={`Remove Slot ${idx + 1}`}
+                                                aria-label={`Remove Slot ${idx + 1}`}
+                                                className="absolute right-1 p-0.5 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                              >
+                                                <X className="w-3 h-3" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    {canAddMore && (
+                                      <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => onAddSlot(activeCart.id, item.id)}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-teal-700 bg-teal-50/70 hover:bg-teal-100 border border-teal-200/80 rounded transition-colors cursor-pointer"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                          Add Slot
+                                        </button>
+                                        {item.slots.length > defaultCount && (
+                                          <span className="text-[10px] font-mono text-slate-400">
+                                            {item.slots.length} slots
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </td>
                           </tr>
                         ))}

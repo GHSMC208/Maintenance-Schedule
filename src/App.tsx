@@ -109,6 +109,8 @@ export default function App() {
     updateCylinderWeekRecord,
     updateCrashCart,
     updateCrashCartItemSlot,
+    addCrashCartItemSlot,
+    removeCrashCartItemSlot,
     addCrashCart,
     updateCadForm,
     updateWeeklyStockForm,
@@ -1155,6 +1157,8 @@ export default function App() {
                 permission={getTaskPermission('crash-cart')}
                 onUpdateCart={updateCrashCart}
                 onUpdateSlot={updateCrashCartItemSlot}
+                onAddSlot={addCrashCartItemSlot}
+                onRemoveSlot={removeCrashCartItemSlot}
                 onAddCart={addCrashCart}
               />
             )}

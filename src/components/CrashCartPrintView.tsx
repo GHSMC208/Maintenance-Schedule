@@ -32,9 +32,57 @@ function slotHighlightClass(slotValue: string, refDate: string): string {
   return '';
 }
 
+function getDefaultSlotCount(cellLayout: CrashCartItemRow['cellLayout']): number {
+  switch (cellLayout) {
+    case 'single':
+      return 1;
+    case 'pair':
+      return 2;
+    case 'triple':
+      return 3;
+    case 'split-2x2':
+      return 4;
+    case 'split-2x3':
+      return 6;
+  }
+}
+
+function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = false) {
+  const count = slots.length;
+  const cols = count <= 2 ? 2 : count === 4 ? 2 : 3;
+  const totalCells = Math.ceil(count / cols) * cols;
+  const rows = totalCells / cols;
+  const gridColClass = cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
+  const cellText = compact || count > 4 ? 'text-[8px]' : 'text-[8.5px]';
+
+  return (
+    <div className={`grid ${gridColClass} h-full`}>
+      {Array.from({ length: totalCells }, (_, idx) => {
+        const colIdx = idx % cols;
+        const rowIdx = Math.floor(idx / cols);
+        const borderRight = colIdx < cols - 1 ? 'border-r border-black ' : '';
+        const borderBottom = rowIdx < rows - 1 ? 'border-b border-black ' : '';
+        const val = idx < count ? normalizeDatesInText(slots[idx] || '') : '';
+        return (
+          <div
+            key={idx}
+            className={`${borderRight}${borderBottom}px-1 py-[1px] ${cellText} leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+          >
+            {val}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
   const minH = compact ? 'min-h-[15px]' : 'min-h-[19px]';
   const textSz = compact ? 'text-[8.5px]' : 'text-[9.5px]';
+
+  if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
+    return renderDynamicExpiryGrid(item.slots, refDate, compact);
+  }
 
   if (item.cellLayout === 'single') {
     const val = normalizeDatesInText(item.slots[0] || '');
@@ -128,6 +176,9 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
 }
 
 function renderPage23ExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
+  if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
+    return renderDynamicExpiryGrid(item.slots, refDate, compact);
+  }
   if (item.cellLayout === 'pair') {
     const v0 = normalizeDatesInText(item.slots[0] || '');
     const v1 = normalizeDatesInText(item.slots[1] || '');

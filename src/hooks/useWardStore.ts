@@ -2283,6 +2283,55 @@ export function useWardStore() {
     });
   };
 
+  const addCrashCartItemSlot = (cartId: string, itemId: string) => {
+    setData((prev) => {
+      const nextCarts = prev.crashCarts.map((c) => {
+        if (c.id !== cartId) return c;
+        return {
+          ...c,
+          items: c.items.map((it) => {
+            if (it.id !== itemId || it.slots.length >= 12) return it;
+            return { ...it, slots: [...it.slots, ''] };
+          }),
+        };
+      });
+      return {
+        ...prev,
+        crashCarts: nextCarts,
+      };
+    });
+  };
+
+  const removeCrashCartItemSlot = (cartId: string, itemId: string, slotIdx: number) => {
+    const today = getTodayIso();
+    setData((prev) => {
+      const nextCarts = prev.crashCarts.map((c) => {
+        if (c.id !== cartId) return c;
+        return {
+          ...c,
+          items: c.items.map((it) => {
+            if (it.id !== itemId || it.slots.length <= 1) return it;
+            if (slotIdx < 0 || slotIdx >= it.slots.length) return it;
+            const nextSlots = it.slots.filter((_, i) => i !== slotIdx);
+            return { ...it, slots: nextSlots };
+          }),
+        };
+      });
+      const syncedForms = syncNearExpiryInPharmacyForms(prev.pharmacyForms, nextCarts);
+      return {
+        ...prev,
+        crashCarts: nextCarts,
+        inventory: syncPharmacyFormItemsIntoIvMeds(
+          prev.inventory,
+          syncedForms,
+          today,
+          prev.defaultInspector
+        ),
+        pharmacyForms: syncedForms,
+      };
+    });
+  };
+
   const addCrashCart = (defibLabel: string) => {
     const template = createInitialCrashCarts()[0];
     const cleanLabel = defibLabel.trim().toUpperCase() || 'D';
@@ -3477,6 +3526,8 @@ export function useWardStore() {
     updateCylinderWeekRecord,
     updateCrashCart,
     updateCrashCartItemSlot,
+    addCrashCartItemSlot,
+    removeCrashCartItemSlot,
     addCrashCart,
     updateCadForm,
     updateWeeklyStockForm,
