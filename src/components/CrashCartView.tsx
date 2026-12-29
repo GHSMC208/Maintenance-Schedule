@@ -3,11 +3,12 @@ import { useMemo, useState } from 'react';
 import type { PermissionLevel } from '../types/auth';
 import type { CrashCartChecklist, CrashCartItemRow } from '../types/ward';
 import {
-  addDaysIso,
   autoCorrectDateInput,
   getCrashCartSlotExpirySeverity,
+  getNextSundayIso,
   getTodayIso,
   parseCrashCartReferenceDate,
+  parseDisplayDateToIso,
 } from '../utils/dateUtils';
 import { CrashCartPrintView } from './CrashCartPrintView';
 import { ReadOnlyBanner, ReadOnlySurface } from './ReadOnlyBanner';
@@ -110,14 +111,39 @@ export function CrashCartView({
 
   const handleCompleteWeeklyNow = () => {
     const todayIso = getTodayIso();
-    const nextIso = addDaysIso(todayIso, 7);
+    const nextSunIso = getNextSundayIso(todayIso);
     onUpdateCart(activeCart.id, {
       checkDate: formatSlashDate(todayIso),
-      nextDueDate: formatSlashDate(nextIso),
+      nextDueDate: formatSlashDate(nextSunIso),
       weeklyCheck: true,
       followingUse: false,
       staffNurseName: activeCart.staffNurseName || defaultInspector,
     });
+  };
+
+  const handleCheckDateChange = (raw: string) => {
+    const patch: Partial<CrashCartChecklist> = { checkDate: raw };
+    const trimmed = raw.trim();
+    if (/\b\d{4}\b/.test(trimmed) || /^\d{8}$/.test(trimmed)) {
+      const iso = parseDisplayDateToIso(trimmed, false);
+      if (iso) {
+        patch.nextDueDate = formatSlashDate(getNextSundayIso(iso));
+      }
+    }
+    onUpdateCart(activeCart.id, patch);
+  };
+
+  const handleCheckDateCommit = (raw: string) => {
+    const corrected = autoCorrectDateInput(raw, 'date');
+    const iso = parseDisplayDateToIso(corrected, false);
+    if (iso) {
+      onUpdateCart(activeCart.id, {
+        checkDate: corrected,
+        nextDueDate: formatSlashDate(getNextSundayIso(iso)),
+      });
+    } else {
+      onUpdateCart(activeCart.id, { checkDate: corrected });
+    }
   };
 
   const handlePrint = () => {
@@ -209,7 +235,7 @@ export function CrashCartView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Stamp Today (+7d)
+                Stamp Today (Next Sun)
               </button>
             )}
 
@@ -235,19 +261,20 @@ export function CrashCartView({
             <input
               type="text"
               value={activeCart.checkDate}
-              onChange={(e) => onUpdateCart(activeCart.id, { checkDate: e.target.value })}
-              onBlur={(e) =>
-                onUpdateCart(activeCart.id, {
-                  checkDate: autoCorrectDateInput(e.target.value, 'date'),
-                })
-              }
+              onChange={(e) => handleCheckDateChange(e.target.value)}
+              onBlur={(e) => handleCheckDateCommit(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleCheckDateCommit(e.currentTarget.value);
+                }
+              }}
               placeholder="dd/mm/yyyy"
               className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
             />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
-              Next Due (dd/mm/yyyy)
+              Next Due — Next Sunday (dd/mm/yyyy)
             </label>
             <input
               type="text"

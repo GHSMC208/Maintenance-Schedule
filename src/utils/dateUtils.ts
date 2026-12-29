@@ -25,6 +25,17 @@ export function addDaysIso(dateIso: string, days: number): string {
   return `${ny}-${nm}-${nd}`;
 }
 
+/**
+ * Returns the ISO date (YYYY-MM-DD) of the next Sunday strictly after dateIso.
+ * If dateIso is already a Sunday, returns the following Sunday (+7 days).
+ */
+export function getNextSundayIso(dateIso: string): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const daysUntilNextSunday = 7 - dt.getUTCDay();
+  return addDaysIso(dateIso, daysUntilNextSunday);
+}
+
 export function addMonthsIso(dateIso: string, months: number): string {
   const [y, m, d] = dateIso.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + months, d));
