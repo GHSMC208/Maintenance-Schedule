@@ -11,11 +11,11 @@ interface CrashCartPrintViewProps {
 
 function OfficialHeader() {
   return (
-    <div className="mb-1 flex items-center justify-center shrink-0">
+    <div className="mb-1.5 flex items-center justify-center shrink-0">
       <img
         src="/assets/gov_hospitals_header.png"
         alt="Government Hospitals"
-        className="h-[52px] w-auto object-contain"
+        className="h-[82.7pt] w-auto max-w-full object-contain"
       />
     </div>
   );
