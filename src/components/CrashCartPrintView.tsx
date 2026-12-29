@@ -27,10 +27,10 @@ const UNIFIED_EXPIRY_TEXT_CLASS =
 function slotHighlightClass(slotValue: string, refDate: string): string {
   const sev = getCrashCartSlotExpirySeverity(slotValue, refDate);
   if (sev === 'expired') {
-    return 'bg-[#fecaca] text-[#7f1d1d]';
+    return 'bg-[#dc2626] text-white';
   }
   if (sev === 'near-3m') {
-    return 'bg-[#fef08a] text-black';
+    return 'bg-[#f59e0b] text-black';
   }
   return 'text-black';
 }
@@ -363,11 +363,11 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
           <div className="text-[11px] font-bold underline">Appendix 2</div>
           <div className="appendix2-sans text-[8.5px] flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 bg-[#fef08a] border border-black" />
+              <span className="inline-block w-2.5 h-2.5 bg-[#f59e0b] border border-black" />
               <span>Near Expiry (&le; 3 months)</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 bg-[#fecaca] border border-black" />
+              <span className="inline-block w-2.5 h-2.5 bg-[#dc2626] border border-black" />
               <span>Expired</span>
             </span>
           </div>

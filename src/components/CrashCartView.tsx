@@ -438,9 +438,9 @@ export function CrashCartView({
                                         const isExtraSlot = idx >= defaultCount;
                                         const slotClass =
                                           sev === 'expired'
-                                            ? 'bg-rose-100 border-rose-400 text-rose-900'
+                                            ? 'bg-rose-200 border-rose-500 text-rose-950'
                                             : sev === 'near-3m'
-                                              ? 'bg-amber-100 border-amber-400 text-amber-950'
+                                              ? 'bg-amber-300 border-amber-600 text-slate-950'
                                               : 'bg-white border-slate-200 text-slate-900';
                                         return (
                                           <div
