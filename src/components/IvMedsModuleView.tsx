@@ -29,6 +29,7 @@ import {
   getTaskDueState,
   getTodayIso,
 } from '../utils/dateUtils';
+import { DateInput } from './DateInput';
 import { IvMedsPrintView } from './IvMedsPrintView';
 import { ReadOnlyBanner, ReadOnlySurface } from './ReadOnlyBanner';
 
@@ -454,7 +455,7 @@ export function IvMedsModuleView({
                 type="text"
                 value={auditMeta.month ?? ''}
                 onChange={(e) => onUpdateAuditMeta({ month: e.target.value })}
-                placeholder="e.g., November"
+                placeholder="mm (e.g., 12)"
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
             </div>
@@ -877,11 +878,11 @@ export function IvMedsModuleView({
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Expiry Date
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formExpiry}
-                    onChange={(e) => setFormExpiry(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    onChange={(iso) => setFormExpiry(iso)}
+                    allowMonthYear
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
               </div>

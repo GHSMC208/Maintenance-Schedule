@@ -31,7 +31,12 @@ import type {
   WeeklyStockFormId,
   WeeklyStockRow,
 } from '../types/ward';
-import { getCrashCartSlotExpirySeverity, getExpiryStatus, getTodayIso } from '../utils/dateUtils';
+import {
+  formatMonthYear,
+  getCrashCartSlotExpirySeverity,
+  getExpiryStatus,
+  getTodayIso,
+} from '../utils/dateUtils';
 import { AUTO_NEAR_PREFIX, collectNearExpiryCandidates } from '../utils/nearExpirySync';
 import type { PermissionLevel } from '../types/auth';
 import {
@@ -176,7 +181,7 @@ export function PharmacyFormsView({
   };
 
   const handleAutoPopulateFromInventory = () => {
-    const monthStr = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const monthStr = formatMonthYear(today);
     const slashToday = (() => {
       const [y, m, d] = today.split('-');
       return `${d}/${m}/${y}`;
@@ -681,7 +686,7 @@ function CadEditor({
             type="text"
             value={form.month}
             onChange={(e) => onChange({ month: e.target.value })}
-            placeholder="e.g., November 2026"
+            placeholder="mm/yyyy"
             className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
           />
         </div>
@@ -929,7 +934,7 @@ function WeeklyStockEditor({
             type="text"
             value={form.month}
             onChange={(e) => onChange({ month: e.target.value })}
-            placeholder="e.g., November 2026"
+            placeholder="mm/yyyy"
             className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
           />
         </div>

@@ -34,18 +34,236 @@ export function addMonthsIso(dateIso: string, months: number): string {
   return `${ny}-${nm}-${nd}`;
 }
 
-export function formatShortDate(dateIso: string | null): string {
-  if (!dateIso) return '—';
-  const [y, m, d] = dateIso.split('-').map(Number);
-  if (!y || !m || !d) return dateIso;
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+const MONTH_NAME_TO_NUMBER: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+function expandYear(rawYear: number): number {
+  return rawYear < 100 ? 2000 + rawYear : rawYear;
 }
+
+/**
+ * Formats a year & month (or YYYY-MM / "November 2026" string) strictly as mm/yyyy.
+ */
+export function formatMonthYear(yearOrRaw: number | string, month?: number): string {
+  if (typeof yearOrRaw === 'number' && typeof month === 'number') {
+    const safeM = Math.max(1, Math.min(12, Math.trunc(month)));
+    return `${String(safeM).padStart(2, '0')}/${yearOrRaw}`;
+  }
+  const raw = String(yearOrRaw || '').trim();
+  if (!raw) return '';
+
+  const isoYm = raw.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/);
+  if (isoYm) {
+    return `${String(Number(isoYm[2])).padStart(2, '0')}/${isoYm[1]}`;
+  }
+
+  const slashMy = raw.match(/^(\d{1,2})\s*[/-]\s*(\d{2,4})$/);
+  if (slashMy) {
+    const m = Number(slashMy[1]);
+    const y = expandYear(Number(slashMy[2]));
+    if (m >= 1 && m <= 12 && y >= 2000 && y <= 2099) {
+      return `${String(m).padStart(2, '0')}/${y}`;
+    }
+  }
+
+  const nameYear = raw.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
+  if (nameYear) {
+    const m = MONTH_NAME_TO_NUMBER[nameYear[1].toLowerCase()];
+    if (m) {
+      return `${String(m).padStart(2, '0')}/${nameYear[2]}`;
+    }
+  }
+
+  return raw;
+}
+
+/**
+ * Normalizes embedded date tokens inside free-text strings (e.g., Crash Cart slots,
+ * Blood Trolley / Prep Room expiry strings) to strict dd/mm/yyyy or mm/yyyy.
+ */
+export function normalizeDatesInText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  let text = String(raw);
+
+  // 0. Named Month + Year (e.g. "November 2026" or "Nov 2026") -> mm/yyyy
+  text = text.replace(
+    /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{4})\b/gi,
+    (match, monStr, yearStr) => {
+      const m = MONTH_NAME_TO_NUMBER[monStr.toLowerCase()];
+      return m ? `${String(m).padStart(2, '0')}/${yearStr}` : match;
+    }
+  );
+
+  // 1. ISO YYYY-MM-DD -> dd/mm/yyyy
+  text = text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_m, y, mo, d) => {
+    const mNum = Number(mo);
+    const dNum = Number(d);
+    if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+      return `${d}/${mo}/${y}`;
+    }
+    return _m;
+  });
+
+  // 2. Full d/m/yy, d-m-yy, d/m/yyyy, d-m-yyyy, d / m / yyyy -> dd/mm/yyyy
+  text = text.replace(
+    /(?<![\d/.-])(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(\d{2,4})(?![\d/.-])/g,
+    (match, dStr, mStr, yStr) => {
+      const d = Number(dStr);
+      const m = Number(mStr);
+      const rawY = Number(yStr);
+      const validYear =
+        (yStr.length === 4 && rawY >= 2000 && rawY <= 2099) ||
+        (yStr.length === 2 && rawY >= 20 && rawY <= 50);
+      if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && validYear) {
+        const y = expandYear(rawY);
+        return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+      }
+      return match;
+    }
+  );
+
+  // 3. Month-Year m/yyyy, m-yyyy, m/yy, m-yy -> mm/yyyy (not preceded by a digit+separator)
+  text = text.replace(
+    /(?<![\d/.-])(\d{1,2})\s*[/-]\s*(\d{2,4})(?![\d/.-])/g,
+    (match, mStr, yStr) => {
+      const m = Number(mStr);
+      const rawY = Number(yStr);
+      const validYear =
+        (yStr.length === 4 && rawY >= 2000 && rawY <= 2099) ||
+        (yStr.length === 2 && rawY >= 20 && rawY <= 50);
+      if (m >= 1 && m <= 12 && validYear) {
+        const y = expandYear(rawY);
+        return `${String(m).padStart(2, '0')}/${y}`;
+      }
+      return match;
+    }
+  );
+
+  // Ensure clean spacing after commas between multiple normalized dates (e.g., "09/2029,04/2030")
+  text = text.replace(/(\d{4}),(\d{2}\/)/g, '$1, $2');
+
+  return text;
+}
+
+/**
+ * Formats an ISO date (YYYY-MM-DD), ISO month (YYYY-MM), or date string as dd/mm/yyyy or mm/yyyy.
+ * Returns '' when empty/null.
+ */
+export function formatSlashDate(dateIso: string | null | undefined): string {
+  if (!dateIso) return '';
+  const trimmed = dateIso.trim();
+  if (!trimmed) return '';
+
+  const isoFull = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+  if (isoFull) {
+    return `${isoFull[3]}/${isoFull[2]}/${isoFull[1]}`;
+  }
+
+  const isoYm = trimmed.match(/^(\d{4})-(\d{2})$/);
+  if (isoYm) {
+    return `${isoYm[2]}/${isoYm[1]}`;
+  }
+
+  return normalizeDatesInText(trimmed);
+}
+
+/**
+ * Formats any date string strictly as dd/mm/yyyy (or mm/yyyy for month keys).
+ * Returns '—' when empty/null.
+ */
+export function formatShortDate(dateIso: string | null | undefined): string {
+  const formatted = formatSlashDate(dateIso);
+  return formatted || '—';
+}
+
+/**
+ * Formats an ISO timestamp or Date as "dd/mm/yyyy HH:mm".
+ */
+export function formatDateTime(isoOrDate: string | Date): string {
+  const dt = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(dt.getTime())) {
+    return typeof isoOrDate === 'string' ? formatShortDate(isoOrDate) : '—';
+  }
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const yyyy = dt.getFullYear();
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const min = String(dt.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
+
+/**
+ * Parses a user-entered dd/mm/yyyy (or mm/yyyy when allowMonthYear is true) into canonical YYYY-MM-DD.
+ * Returns null if invalid.
+ */
+export function parseDisplayDateToIso(
+  input: string,
+  allowMonthYear = false
+): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+      return clampDayToMonth(y, m, d);
+    }
+    return null;
+  }
+
+  const dmyMatch = trimmed.match(/^(\d{1,2})\s*[/-]\s*(\d{1,2})\s*[/-]\s*(\d{2,4})$/);
+  if (dmyMatch) {
+    const d = Number(dmyMatch[1]);
+    const m = Number(dmyMatch[2]);
+    const y = expandYear(Number(dmyMatch[3]));
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1900 && y <= 2100) {
+      return clampDayToMonth(y, m, d);
+    }
+    return null;
+  }
+
+  if (allowMonthYear) {
+    const myMatch = trimmed.match(/^(\d{1,2})\s*[/-]\s*(\d{2,4})$/);
+    if (myMatch) {
+      const m = Number(myMatch[1]);
+      const y = expandYear(Number(myMatch[2]));
+      if (m >= 1 && m <= 12 && y >= 1900 && y <= 2100) {
+        const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        return clampDayToMonth(y, m, lastDay);
+      }
+    }
+  }
+
+  return null;
+}
+
 
 export type ExpiryState = 'expired' | 'expiring-soon' | 'valid' | 'none';
 

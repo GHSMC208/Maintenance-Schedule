@@ -21,7 +21,7 @@ import {
 import { useMemo, useState } from 'react';
 import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
-import { getTodayIso } from '../utils/dateUtils';
+import { formatMonthYear, getTodayIso } from '../utils/dateUtils';
 import { getCategoryColorKey, MODULE_THEMES } from '../utils/moduleTheme';
 import { FULL_MONTH_NAMES, SHORT_MONTH_NAMES } from './AdminStaffAssignmentsView';
 import type { NavSectionId } from './Sidebar';
@@ -213,9 +213,7 @@ export function StaffMyPlanView({
             )}
             <p className="text-sm text-emerald-50/95 max-w-2xl">
               Here are your assigned tasks for{' '}
-              <strong>
-                {FULL_MONTH_NAMES[currentMonth - 1]} {currentYear}
-              </strong>{' '}
+              <strong>{formatMonthYear(currentYear, currentMonth)}</strong>{' '}
               and your full <strong>{selectedYear} Yearly Plan</strong>. You can edit any task
               assigned to you during its active month, and view all other monthly sections.
             </p>
@@ -246,7 +244,7 @@ export function StaffMyPlanView({
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
             <div className="text-[11px] text-emerald-100 font-medium">
-              {SHORT_MONTH_NAMES[currentMonth - 1]} {currentYear} Tasks
+              {formatMonthYear(currentYear, currentMonth)} Tasks
             </div>
             <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
               {currentMonthAssignments.assignedToMe.length} / {allMonthlyRows.length} assigned
@@ -284,9 +282,7 @@ export function StaffMyPlanView({
         </h1>
         <p className="text-xs text-slate-700">
           Staff Member: <strong>{staff.name}</strong> ({staff.roleTitle}) · Current Month:{' '}
-          <strong>
-            {FULL_MONTH_NAMES[currentMonth - 1]} {currentYear}
-          </strong>
+          <strong>{formatMonthYear(currentYear, currentMonth)}</strong>
         </p>
       </div>
 
@@ -299,7 +295,7 @@ export function StaffMyPlanView({
             </div>
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                My Current Monthly Tasks — {FULL_MONTH_NAMES[currentMonth - 1]} {currentYear}
+                My Current Monthly Tasks — {formatMonthYear(currentYear, currentMonth)}
               </h3>
               <p className="text-xs text-slate-600">
                 You are authorized to perform and update these monthly Inventory, Expiry &amp;

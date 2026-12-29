@@ -84,7 +84,14 @@ import type {
   WeeklyStockChecklistForm,
   WeeklyStockFormId,
 } from '../types/ward';
-import { addDaysIso, addMonthsIso, getTodayIso } from '../utils/dateUtils';
+import {
+  addDaysIso,
+  addMonthsIso,
+  formatMonthYear,
+  formatSlashDate,
+  getTodayIso,
+  normalizeDatesInText,
+} from '../utils/dateUtils';
 import {
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_STAFF_PASSWORD,
@@ -942,9 +949,174 @@ function hydrateParsedStore(
     sectionMeta: hydrateSectionMeta(parsed.sectionMeta, today),
   };
   const syncedWithPlan = syncAssignedStaffFromAnnualPlan(hydratedBase);
+  const normalizedStore = normalizeStoreDates(syncedWithPlan);
   return {
-    ...syncedWithPlan,
-    ...hydrateAndPruneHistory(syncedWithPlan, today),
+    ...normalizedStore,
+    ...hydrateAndPruneHistory(normalizedStore, today),
+  };
+}
+
+function normalizeStoreDates(store: WardStoreData): WardStoreData {
+  const normalizeMonthField = (rawMonth: string | undefined, rawYear: string | undefined): string => {
+    const m = (rawMonth || '').trim();
+    if (!m) return '';
+    if (/^\d{2}$/.test(m)) return m;
+    if (/^\d{1}$/.test(m)) return m.padStart(2, '0');
+    const converted = formatMonthYear(`${m} ${(rawYear || '2026').trim()}`);
+    if (/^\d{2}\/\d{4}$/.test(converted)) return converted.split('/')[0];
+    return m;
+  };
+
+  const nextCrashCarts = (store.crashCarts || []).map((cart) => ({
+    ...cart,
+    checkDate: normalizeDatesInText(cart.checkDate),
+    nextDueDate: normalizeDatesInText(cart.nextDueDate),
+    pharmacistDate: normalizeDatesInText(cart.pharmacistDate),
+    biomedDate: normalizeDatesInText(cart.biomedDate),
+    qualityNurseDate: normalizeDatesInText(cart.qualityNurseDate),
+    items: cart.items.map((it) => ({
+      ...it,
+      slots: it.slots.map((s) => normalizeDatesInText(s)),
+    })),
+  }));
+
+  const nextInventory = (store.inventory || []).map((it) =>
+    it.expiryDisplay !== undefined
+      ? { ...it, expiryDisplay: normalizeDatesInText(it.expiryDisplay) }
+      : it
+  );
+
+  const nextCylinders = (store.oxygenCylinders || []).map((cyl) =>
+    cyl.dateOfFilling
+      ? { ...cyl, dateOfFilling: formatSlashDate(cyl.dateOfFilling) }
+      : cyl
+  );
+
+  const nextCylinderSchedule = store.cylinderSchedule
+    ? {
+        ...store.cylinderSchedule,
+        weeks: store.cylinderSchedule.weeks.map((wk) => {
+          const nextRecords: Record<string, CylinderWeekRowRecord> = {};
+          for (const [cylId, rec] of Object.entries(wk.records || {})) {
+            nextRecords[cylId] = rec.date
+              ? { ...rec, date: formatSlashDate(rec.date) }
+              : rec;
+          }
+          return { ...wk, records: nextRecords };
+        }),
+      }
+    : store.cylinderSchedule;
+
+  const nextEnvMeta = store.environmentalRoundMeta
+    ? {
+        ...store.environmentalRoundMeta,
+        inspectionDateMonth: formatMonthYear(store.environmentalRoundMeta.inspectionDateMonth),
+        followUpRows: (store.environmentalRoundMeta.followUpRows || []).map((r) => ({
+          ...r,
+          date: normalizeDatesInText(r.date),
+          dateCompleted: normalizeDatesInText(r.dateCompleted),
+        })),
+      }
+    : store.environmentalRoundMeta;
+
+  const nextTransferBagMeta = store.transferBagMeta
+    ? {
+        ...store.transferBagMeta,
+        month: normalizeMonthField(store.transferBagMeta.month, store.transferBagMeta.year),
+        date: formatSlashDate(store.transferBagMeta.date),
+      }
+    : store.transferBagMeta;
+
+  const nextIvMedsAuditMeta = store.ivMedsAuditMeta
+    ? (() => {
+        const nm = normalizeMonthField(store.ivMedsAuditMeta.month, store.ivMedsAuditMeta.year);
+        const ny = (store.ivMedsAuditMeta.year || '').trim();
+        return {
+          ...store.ivMedsAuditMeta,
+          month: nm,
+          monthYear: nm && ny ? `${nm}/${ny}` : formatMonthYear(store.ivMedsAuditMeta.monthYear),
+        };
+      })()
+    : store.ivMedsAuditMeta;
+
+  const nextSectionMeta = store.sectionMeta
+    ? Object.fromEntries(
+        Object.entries(store.sectionMeta).map(([key, meta]) => [
+          key,
+          {
+            ...meta,
+            month: normalizeMonthField(meta.month, meta.year),
+          },
+        ])
+      )
+    : store.sectionMeta;
+
+  const pf = store.pharmacyForms;
+  const normalizeWeeklyForm = (wf: WeeklyStockChecklistForm): WeeklyStockChecklistForm => ({
+    ...wf,
+    month: formatMonthYear(wf.month),
+    weekDates: wf.weekDates.map((d) => normalizeDatesInText(d)),
+    rows: wf.rows.map((r) => ({
+      ...r,
+      checks: r.checks.map((c) => ({
+        ...c,
+        expDate: normalizeDatesInText(c.expDate),
+      })),
+    })),
+  });
+  const nextPharmacyForms = pf
+    ? {
+        ...pf,
+        cad: {
+          ...pf.cad,
+          month: formatMonthYear(pf.cad.month),
+          dayDates: pf.cad.dayDates.map((d) => normalizeDatesInText(d)),
+          rows: pf.cad.rows.map((r) => ({
+            ...r,
+            expiryDate: normalizeDatesInText(r.expiryDate),
+          })),
+        },
+        weeklyForms: {
+          'high-alert': normalizeWeeklyForm(pf.weeklyForms['high-alert']),
+          'near-expiry': normalizeWeeklyForm(pf.weeklyForms['near-expiry']),
+          refrigerator: normalizeWeeklyForm(pf.weeklyForms.refrigerator),
+          'stock-meds': normalizeWeeklyForm(pf.weeklyForms['stock-meds']),
+          'iv-fluids-lotions': normalizeWeeklyForm(pf.weeklyForms['iv-fluids-lotions']),
+        },
+        monthlyStore: {
+          ...pf.monthlyStore,
+          monthYear: formatMonthYear(pf.monthlyStore.monthYear),
+          date: formatSlashDate(pf.monthlyStore.date),
+          rows: pf.monthlyStore.rows.map((r) => ({
+            ...r,
+            expiryDate1: normalizeDatesInText(r.expiryDate1),
+            expiryDate2: normalizeDatesInText(r.expiryDate2),
+          })),
+        },
+        requestForm: {
+          ...pf.requestForm,
+          requestDate: formatSlashDate(pf.requestForm.requestDate),
+          preparationDate: formatSlashDate(pf.requestForm.preparationDate),
+          receivingDate: formatSlashDate(pf.requestForm.receivingDate),
+          rows: pf.requestForm.rows.map((r) => ({
+            ...r,
+            expiryDate: normalizeDatesInText(r.expiryDate),
+          })),
+        },
+      }
+    : pf;
+
+  return {
+    ...store,
+    crashCarts: nextCrashCarts,
+    inventory: nextInventory,
+    oxygenCylinders: nextCylinders,
+    cylinderSchedule: nextCylinderSchedule,
+    environmentalRoundMeta: nextEnvMeta,
+    transferBagMeta: nextTransferBagMeta,
+    ivMedsAuditMeta: nextIvMedsAuditMeta,
+    sectionMeta: nextSectionMeta,
+    pharmacyForms: nextPharmacyForms,
   };
 }
 
@@ -967,11 +1139,13 @@ function loadInitialStore(): WardStoreData {
     initialFresh.defaultInspector,
     todayFresh
   );
-  return syncAssignedStaffFromAnnualPlan({
-    ...initialFresh,
-    equipmentMaintenanceLogs: syncedFresh.equipmentLogs,
-    maintenanceTickets: syncedFresh.maintenanceTickets,
-  });
+  return normalizeStoreDates(
+    syncAssignedStaffFromAnnualPlan({
+      ...initialFresh,
+      equipmentMaintenanceLogs: syncedFresh.equipmentLogs,
+      maintenanceTickets: syncedFresh.maintenanceTickets,
+    })
+  );
 }
 
 function serializeStoreForPersistence(store: WardStoreData): string {

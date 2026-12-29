@@ -23,6 +23,7 @@ import type {
   WardUnit,
 } from '../types/ward';
 import { addDaysIso, formatShortDate, getTodayIso } from '../utils/dateUtils';
+import { DateInput } from './DateInput';
 import {
   MaintenanceFollowUpPrintView,
   type MaintenancePrintStatusFilter,
@@ -667,11 +668,10 @@ export function MaintenanceFollowUpView({
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Target Date
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={newTargetDate}
-                    onChange={(e) => setNewTargetDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    onChange={(iso) => setNewTargetDate(iso)}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
               </div>

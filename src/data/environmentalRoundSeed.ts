@@ -808,11 +808,8 @@ export function createInitialFollowUpRows(): EnvironmentalFollowUpRow[] {
 }
 
 export function createInitialEnvironmentalRoundMeta(today: string): EnvironmentalRoundMeta {
-  const [y, m, d] = today.split('-');
-  const dt = new Date(Number(y), Math.max(0, Number(m) - 1), Number(d));
-  const monthYear = Number.isNaN(dt.getTime())
-    ? ''
-    : dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const [y, m] = today.split('-');
+  const monthYear = y && m ? `${m}/${y}` : '';
 
   const groupComments: Record<string, string> = {};
   for (const grp of ENVIRONMENTAL_GH0030_GROUPS) {
@@ -821,7 +818,7 @@ export function createInitialEnvironmentalRoundMeta(today: string): Environmenta
 
   return {
     departmentInspected: 'Ward 208 (CCU & Step-Down)',
-    inspectionDateMonth: monthYear || 'November 2026',
+    inspectionDateMonth: monthYear || '12/2026',
     managerHead: 'Head Nurse / Ward 208 Manager',
     groupComments,
     followUpTableHeader: '30/07/',

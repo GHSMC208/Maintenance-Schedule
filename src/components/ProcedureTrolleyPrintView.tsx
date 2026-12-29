@@ -3,7 +3,12 @@ import type {
   SectionPeriodMeta,
   StoreStaffAssignment,
 } from '../types/ward';
-import { getCrashCartSlotExpirySeverity, getTodayIso } from '../utils/dateUtils';
+import {
+  formatMonthYear,
+  formatSlashDate,
+  getCrashCartSlotExpirySeverity,
+  getTodayIso,
+} from '../utils/dateUtils';
 import type { StorePrintLayoutMode } from './StoreChecklistPrintView';
 
 interface ProcedureTrolleyPrintViewProps {
@@ -31,12 +36,7 @@ interface TrolleyPortraitPage {
   includeSignOff: boolean;
 }
 
-function formatSlashDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
+
 
 function expiryHl(val: string): string {
   const sev = getCrashCartSlotExpirySeverity(val, getTodayIso());
@@ -240,16 +240,11 @@ export function ProcedureTrolleyPrintView({
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const defaultDate = `${d}/${m}/${y}`;
-  const defaultMonth = new Date(
-    Number(y),
-    Math.max(0, Number(m) - 1),
-    Number(d)
-  ).toLocaleDateString('en-US', { month: 'long' });
 
   const displayWard = meta?.wardNumber?.trim() || wardName;
-  const displayMonth = meta?.month?.trim() || defaultMonth;
+  const displayMonth = meta?.month?.trim() || m;
   const displayYear = meta?.year?.trim() || y;
-  const displayMonthYear = [displayMonth, displayYear].filter(Boolean).join(' ');
+  const displayMonthYear = formatMonthYear(`${displayMonth} ${displayYear}`) || `${m}/${y}`;
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0

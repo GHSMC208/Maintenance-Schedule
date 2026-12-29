@@ -10,7 +10,12 @@ import type {
   IvMedsGroupId,
   ScheduleTask,
 } from '../types/ward';
-import { getCrashCartSlotExpirySeverity, getTodayIso } from '../utils/dateUtils';
+import {
+  formatMonthYear,
+  formatSlashDate,
+  getCrashCartSlotExpirySeverity,
+  getTodayIso,
+} from '../utils/dateUtils';
 
 interface IvMedsPrintViewProps {
   items: InventoryItem[];
@@ -27,12 +32,7 @@ interface SectionChunk {
   partLabel: string | null;
 }
 
-function formatSlashDate(iso: string | null): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
+
 
 function expiryHighlight(iso: string | null, todayIso: string): string {
   const slash = formatSlashDate(iso);
@@ -148,10 +148,13 @@ export function IvMedsPrintView({
 
   const wardNumberText = auditMeta.wardNumber?.trim();
   const displayWard = wardNumberText ? `${wardNumberText} — ${wardName}` : wardName;
-  const displayMonth = auditMeta.month?.trim() || '';
-  const displayYear = auditMeta.year?.trim() || '';
-  const displayPeriod =
-    [displayMonth, displayYear].filter(Boolean).join(' ') || auditMeta.monthYear;
+  const [, todayM, ] = today.split('-');
+  const todayY = today.slice(0, 4);
+  const rawPeriod = [auditMeta.month?.trim(), auditMeta.year?.trim()].filter(Boolean).join(' ') || auditMeta.monthYear;
+  const displayPeriod = formatMonthYear(rawPeriod) || `${todayM}/${todayY}`;
+  const [displayMonth, displayYear] = displayPeriod.includes('/')
+    ? displayPeriod.split('/')
+    : [auditMeta.month?.trim() || todayM, auditMeta.year?.trim() || todayY];
 
   const signOffBlock = (
     <div className="mt-3 shrink-0">

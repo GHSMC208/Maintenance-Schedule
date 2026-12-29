@@ -1,5 +1,5 @@
 import type { InventoryItem, TransferBagChecklistMeta } from '../types/ward';
-import { getTodayIso } from '../utils/dateUtils';
+import { formatMonthYear, formatSlashDate, getTodayIso } from '../utils/dateUtils';
 
 export const EMERGENCY_BAG_ROWS_PER_PAGE = 28;
 
@@ -9,25 +9,13 @@ interface EmergencyBagPrintViewProps {
   defaultInspector: string;
 }
 
-function formatSlashDate(iso: string | null): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
 export function EmergencyBagPrintView({
   items,
   meta,
-  defaultInspector,
 }: EmergencyBagPrintViewProps) {
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const defaultDate = `${d}/${m}/${y}`;
-  const defaultMonth = new Date(Number(y), Math.max(0, Number(m) - 1), Number(d)).toLocaleDateString(
-    'en-US',
-    { month: 'long' }
-  );
 
   const rawWard = meta?.wardNumber?.trim() || '';
   const bannerTitle = !rawWard
@@ -36,10 +24,11 @@ export function EmergencyBagPrintView({
       ? `Emergency Bag Checklist \u2013 ${rawWard}`
       : `Emergency Bag Checklist \u2013 Ward ${rawWard}`;
 
-  const displayMonth = meta?.month?.trim() || defaultMonth;
+  const normalizedMy = formatMonthYear(`${meta?.month?.trim() || m} ${meta?.year?.trim() || y}`);
+  const displayMonth = normalizedMy.split('/')[0] || m;
   const displayYear = meta?.year?.trim() || y;
   const displayCheckedBy = meta?.checkedBy?.trim() || '—';
-  const displayDate = meta?.date?.trim() || defaultDate;
+  const displayDate = formatSlashDate(meta?.date?.trim()) || defaultDate;
 
   const pages: InventoryItem[][] = [];
   if (items.length === 0) {

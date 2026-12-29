@@ -286,15 +286,11 @@ export function createInitialTransferBagItems(today: string): InventoryItem[] {
 
 export function createInitialTransferBagMeta(today: string): TransferBagChecklistMeta {
   const [year, monthNum, day] = today.split('-');
-  const d = new Date(Number(year), Math.max(0, Number(monthNum) - 1), Number(day));
-  const monthName = Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleDateString('en-US', { month: 'long' });
   return {
     wardNumber: '',
-    month: monthName,
+    month: monthNum || '',
     year: year || '',
     checkedBy: '',
-    date: `${day}/${monthNum}/${year}`,
+    date: day && monthNum && year ? `${day}/${monthNum}/${year}` : '',
   };
 }

@@ -4,6 +4,7 @@ import type { CategoryMeta, WardStoreData } from '../types/ward';
 import {
   downloadTextFile,
   escapeCsvCell,
+  formatSlashDate,
   getExpiryStatus,
   getTodayIso,
 } from '../utils/dateUtils';
@@ -94,11 +95,11 @@ export function DataReportModal({
         it.quantity,
         it.parLevel,
         it.unitOfMeasure,
-        it.expiryDate || '',
+        formatSlashDate(it.expiryDate),
         exp.label,
         it.equipmentStatus || '',
-        it.nextPmDate || '',
-        it.lastCheckedDate,
+        formatSlashDate(it.nextPmDate),
+        formatSlashDate(it.lastCheckedDate),
         it.lastCheckedBy,
         it.notes,
       ]

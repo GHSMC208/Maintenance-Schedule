@@ -9,7 +9,7 @@ import type {
   SectionPeriodMeta,
   StoreStaffAssignment,
 } from '../types/ward';
-import { formatShortDate, getTodayIso } from '../utils/dateUtils';
+import { formatMonthYear, formatShortDate, getTodayIso } from '../utils/dateUtils';
 
 export type EquipmentPrintLayoutMode = 'grouped' | 'one-per-sheet';
 export type EquipmentPrintScope = 'all' | 'maintenance-only';
@@ -83,14 +83,9 @@ export function EquipmentPrintView({
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const defaultDate = `${d}/${m}/${y}`;
-  const defaultMonth = new Date(
-    Number(y),
-    Math.max(0, Number(m) - 1),
-    Number(d)
-  ).toLocaleDateString('en-US', { month: 'long' });
 
   const displayWard = meta?.wardNumber?.trim() || wardName?.trim() || '208 (CCU & SD)';
-  const displayMonth = meta?.month?.trim() || defaultMonth;
+  const displayMonth = formatMonthYear(`${meta?.month?.trim() || m} ${meta?.year?.trim() || y}`).split('/')[0] || m;
   const displayYear = meta?.year?.trim() || y;
 
   const staffAssignments: StoreStaffAssignment[] =

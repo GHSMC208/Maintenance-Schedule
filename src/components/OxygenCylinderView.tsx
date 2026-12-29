@@ -36,6 +36,7 @@ import {
   getCylinderPressureState,
   getTodayIso,
 } from '../utils/dateUtils';
+import { DateInput } from './DateInput';
 import {
   type CylinderPrintLayoutMode,
   type CylinderPrintWeekScope,
@@ -599,17 +600,15 @@ export function OxygenCylinderView({
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[11px] text-slate-500">Check Date:</span>
-                      <input
-                        type="date"
-                        value={wk.checkDate}
-                        onChange={(e) => {
-                          if (e.target.value) onUpdateWeekDate(wk.weekNumber, e.target.value);
-                        }}
-                        className="px-2 py-0.5 text-xs font-mono bg-white border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
-                      />
-                      <span className="font-mono text-[11px] text-slate-500">
-                        ({formatDdMmYy(wk.checkDate)})
-                      </span>
+                      <div className="w-36">
+                        <DateInput
+                          value={wk.checkDate}
+                          onChange={(iso) => {
+                            if (iso) onUpdateWeekDate(wk.weekNumber, iso);
+                          }}
+                          className="w-full px-2 py-0.5 text-xs bg-white border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1142,7 +1141,7 @@ export function OxygenCylinderView({
                     type="text"
                     value={formFillingDate}
                     onChange={(e) => setFormFillingDate(e.target.value)}
-                    placeholder="DD-MM-YY"
+                    placeholder="dd/mm/yyyy"
                     className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
@@ -1219,11 +1218,11 @@ export function OxygenCylinderView({
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Hydrostatic Exp.
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formHydroDate}
-                    onChange={(e) => setFormHydroDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    onChange={(iso) => setFormHydroDate(iso)}
+                    allowMonthYear
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
               </div>

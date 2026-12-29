@@ -45,6 +45,7 @@ import { useWardStore } from './hooks/useWardStore';
 import { type PermissionLevel, TASK_MODULE_DEFINITIONS } from './types/auth';
 import {
   daysBetween,
+  formatMonthYear,
   formatShortDate,
   getCylinderPressureState,
   getExpiryStatus,
@@ -149,7 +150,7 @@ export default function App() {
   const today = getTodayIso();
   const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
   const currentMonth = Number(today.slice(5, 7)) || new Date().getMonth() + 1;
-  const currentMonthLabel = `${SHORT_MONTH_NAMES[currentMonth - 1]} ${currentYear}`;
+  const currentMonthLabel = formatMonthYear(currentYear, currentMonth);
   const [activeNav, setActiveNav] = useState<NavSectionId>('my-tasks');
   const [equipmentTabOnOpen, setEquipmentTabOnOpen] = useState<'inventory' | 'maintenance'>(
     'inventory'

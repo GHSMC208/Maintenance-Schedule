@@ -424,7 +424,7 @@ export function EnvironmentalRoundView({
                 type="text"
                 value={meta.inspectionDateMonth}
                 onChange={(e) => onUpdateRoundMeta({ inspectionDateMonth: e.target.value })}
-                placeholder="e.g., November 2026"
+                placeholder="mm/yyyy"
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
             </div>
@@ -967,7 +967,7 @@ export function EnvironmentalRoundView({
                             onChange={(e) =>
                               handleUpdateFollowUpRow(row.id, { date: e.target.value })
                             }
-                            placeholder="DD/MM/YYYY"
+                            placeholder="dd/mm/yyyy"
                             className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                           />
                         </td>

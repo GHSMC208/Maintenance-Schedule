@@ -34,12 +34,7 @@ export function formatMonthKeyLabel(monthKey: string): string {
   const y = Number(yStr);
   const m = Number(mStr);
   if (!y || !m) return monthKey;
-  const dt = new Date(Date.UTC(y, m - 1, 1));
-  return dt.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return `${String(m).padStart(2, '0')}/${y}`;
 }
 
 export function formatMonthKeyShort(monthKey: string): string {
@@ -47,12 +42,7 @@ export function formatMonthKeyShort(monthKey: string): string {
   const y = Number(yStr);
   const m = Number(mStr);
   if (!y || !m) return monthKey;
-  const dt = new Date(Date.UTC(y, m - 1, 1));
-  return dt.toLocaleDateString('en-US', {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return `${String(m).padStart(2, '0')}/${y}`;
 }
 
 export function getRollingWindowMonthKeys(

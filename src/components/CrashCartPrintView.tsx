@@ -1,6 +1,7 @@
 import type { CrashCartChecklist, CrashCartItemRow } from '../types/ward';
 import {
   getCrashCartSlotExpirySeverity,
+  normalizeDatesInText,
   parseCrashCartReferenceDate,
 } from '../utils/dateUtils';
 
@@ -36,30 +37,33 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
   const textSz = compact ? 'text-[8.5px]' : 'text-[9.5px]';
 
   if (item.cellLayout === 'single') {
-    const hl = slotHighlightClass(item.slots[0] || '', refDate);
+    const val = normalizeDatesInText(item.slots[0] || '');
+    const hl = slotHighlightClass(val, refDate);
     return (
       <div
         className={`px-1.5 py-0.5 ${textSz} leading-tight text-center ${minH} h-full flex items-center justify-center ${hl}`}
       >
-        {item.slots[0] || ''}
+        {val}
       </div>
     );
   }
 
   if (item.cellLayout === 'pair') {
-    const hl0 = slotHighlightClass(item.slots[0] || '', refDate);
-    const hl1 = slotHighlightClass(item.slots[1] || '', refDate);
+    const v0 = normalizeDatesInText(item.slots[0] || '');
+    const v1 = normalizeDatesInText(item.slots[1] || '');
+    const hl0 = slotHighlightClass(v0, refDate);
+    const hl1 = slotHighlightClass(v1, refDate);
     return (
       <div className={`grid grid-cols-12 h-full ${minH}`}>
         <div
           className={`col-span-9 border-r border-black px-1.5 py-0.5 ${textSz} leading-tight text-center flex items-center justify-center ${hl0}`}
         >
-          {item.slots[0] || ''}
+          {v0}
         </div>
         <div
           className={`col-span-3 px-1 py-0.5 ${textSz} leading-tight text-center flex items-center justify-center ${hl1}`}
         >
-          {item.slots[1] || ''}
+          {v1}
         </div>
       </div>
     );
@@ -68,14 +72,17 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
   if (item.cellLayout === 'triple') {
     return (
       <div className={`grid grid-cols-3 h-full ${minH}`}>
-        {[0, 1, 2].map((idx) => (
-          <div
-            key={idx}
-            className={`${idx < 2 ? 'border-r border-black ' : ''}px-1 py-0.5 text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(item.slots[idx] || '', refDate)}`}
-          >
-            {item.slots[idx] || ''}
-          </div>
-        ))}
+        {[0, 1, 2].map((idx) => {
+          const val = normalizeDatesInText(item.slots[idx] || '');
+          return (
+            <div
+              key={idx}
+              className={`${idx < 2 ? 'border-r border-black ' : ''}px-1 py-0.5 text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            >
+              {val}
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -86,12 +93,13 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
         {[0, 1, 2, 3].map((idx) => {
           const borderRight = idx % 2 === 0 ? 'border-r border-black ' : '';
           const borderBottom = idx < 2 ? 'border-b border-black ' : '';
+          const val = normalizeDatesInText(item.slots[idx] || '');
           return (
             <div
               key={idx}
-              className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8.5px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(item.slots[idx] || '', refDate)}`}
+              className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8.5px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
-              {item.slots[idx] || ''}
+              {val}
             </div>
           );
         })}
@@ -105,12 +113,13 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
       {[0, 1, 2, 3, 4, 5].map((idx) => {
         const borderRight = idx % 3 < 2 ? 'border-r border-black ' : '';
         const borderBottom = idx < 3 ? 'border-b border-black ' : '';
+        const val = normalizeDatesInText(item.slots[idx] || '');
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(item.slots[idx] || '', refDate)}`}
+            className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
-            {item.slots[idx] || ''}
+            {val}
           </div>
         );
       })}
@@ -120,17 +129,19 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
 
 function renderPage23ExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
   if (item.cellLayout === 'pair') {
+    const v0 = normalizeDatesInText(item.slots[0] || '');
+    const v1 = normalizeDatesInText(item.slots[1] || '');
     return (
       <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[15px]' : 'min-h-[17px]'}`}>
         <div
-          className={`border-r border-black px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(item.slots[0] || '', refDate)}`}
+          className={`border-r border-black px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
         >
-          {item.slots[0] || ''}
+          {v0}
         </div>
         <div
-          className={`px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(item.slots[1] || '', refDate)}`}
+          className={`px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
         >
-          {item.slots[1] || ''}
+          {v1}
         </div>
       </div>
     );
@@ -317,11 +328,15 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
           <div className="flex items-center gap-4">
             <span>
               Date:{' '}
-              <span className="appendix2-sans text-[10.5px] ml-1">{cart.checkDate}</span>
+              <span className="appendix2-sans text-[10.5px] ml-1">
+                {normalizeDatesInText(cart.checkDate)}
+              </span>
             </span>
             <span>
               Next Due:{' '}
-              <span className="appendix2-sans text-[10.5px] ml-1">{cart.nextDueDate}</span>
+              <span className="appendix2-sans text-[10.5px] ml-1">
+                {normalizeDatesInText(cart.nextDueDate)}
+              </span>
             </span>
             <span>
               Defib:{' '}

@@ -768,19 +768,14 @@ export function createInitialIvMedsItems(today: string): InventoryItem[] {
 }
 
 export function createInitialIvMedsAuditMeta(today: string): IvMedsAuditMeta {
-  const [y, m, d] = today.split('-');
-  const dt = new Date(Number(y), Math.max(0, Number(m) - 1), Number(d));
-  const monthName = Number.isNaN(dt.getTime())
-    ? ''
-    : dt.toLocaleDateString('en-US', { month: 'long' });
+  const [y, m] = today.split('-');
   const yearStr = y || '';
-  const monthYear = Number.isNaN(dt.getTime())
-    ? ''
-    : dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const monthStr = m || '';
+  const monthYear = monthStr && yearStr ? `${monthStr}/${yearStr}` : '';
 
   return {
     wardNumber: '',
-    month: monthName,
+    month: monthStr,
     year: yearStr,
     monthYear,
     staffAssignments: [],

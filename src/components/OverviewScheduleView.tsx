@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PermissionLevel } from '../types/auth';
 import type { ScheduleTask, TaskFrequency, WardUnit } from '../types/ward';
 import { formatShortDate, getTaskDueState, getTodayIso } from '../utils/dateUtils';
+import { DateInput } from './DateInput';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 import type { NavSectionId } from './Sidebar';
 
@@ -674,12 +675,11 @@ export function OverviewScheduleView({
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">First Due Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={newDueDate}
-                    onChange={(e) => setNewDueDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                    onChange={(iso) => setNewDueDate(iso)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
 

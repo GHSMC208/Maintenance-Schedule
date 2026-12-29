@@ -41,7 +41,9 @@ import {
   getTodayIso,
   isItemAttentionNeeded,
   isStoreItemNearExpiry,
+  normalizeDatesInText,
 } from '../utils/dateUtils';
+import { DateInput } from './DateInput';
 import { BLOOD_TROLLEY_DRAWERS } from '../data/bloodTrolleySeed';
 import {
   computeTable5ColumnTotals,
@@ -859,7 +861,7 @@ export function InventoryModuleView({
                     type="text"
                     value={sectionMeta?.month || ''}
                     onChange={(e) => onUpdateSectionMeta({ month: e.target.value })}
-                    placeholder="e.g., November"
+                    placeholder="mm (e.g., 12)"
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
                 </div>
@@ -1306,7 +1308,7 @@ export function InventoryModuleView({
                   type="text"
                   value={sectionMeta?.month || ''}
                   onChange={(e) => onUpdateSectionMeta({ month: e.target.value })}
-                  placeholder="e.g., November"
+                  placeholder="mm (e.g., 12)"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
               </div>
@@ -1443,7 +1445,7 @@ export function InventoryModuleView({
                   type="text"
                   value={transferBagMeta?.month || ''}
                   onChange={(e) => onUpdateTransferBagMeta?.({ month: e.target.value })}
-                  placeholder="e.g., November"
+                  placeholder="mm (e.g., 12)"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
               </div>
@@ -1473,7 +1475,7 @@ export function InventoryModuleView({
                   type="text"
                   value={transferBagMeta?.date || ''}
                   onChange={(e) => onUpdateTransferBagMeta?.({ date: e.target.value })}
-                  placeholder="DD/MM/YYYY"
+                  placeholder="dd/mm/yyyy"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
               </div>
@@ -2815,7 +2817,7 @@ export function InventoryModuleView({
                           <div>
                             <div className="font-mono tabular-nums text-slate-900 max-w-[210px] whitespace-normal">
                               {item.expiryDisplay?.trim()
-                                ? item.expiryDisplay
+                                ? normalizeDatesInText(item.expiryDisplay)
                                 : item.expiryDate
                                   ? formatShortDate(item.expiryDate)
                                   : '—'}
@@ -3498,11 +3500,10 @@ export function InventoryModuleView({
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         Next PPM Date
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={formNextPm}
-                        onChange={(e) => setFormNextPm(e.target.value)}
-                        className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                        onChange={(iso) => setFormNextPm(iso)}
+                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                       />
                     </div>
                   </div>
@@ -3708,15 +3709,15 @@ export function InventoryModuleView({
                           type="text"
                           value={formExpiryDisplay}
                           onChange={(e) => setFormExpiryDisplay(e.target.value)}
-                          placeholder="e.g., 9/2030, 10/29 or 16/8/2030 or NIL"
+                          placeholder="e.g., 09/2030, 10/2029 or 16/08/2030 or NIL"
                           className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                         />
                       ) : (
-                        <input
-                          type="date"
+                        <DateInput
                           value={formExpiry}
-                          onChange={(e) => setFormExpiry(e.target.value)}
-                          className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                          onChange={(iso) => setFormExpiry(iso)}
+                          allowMonthYear
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                         />
                       )}
                     </div>
@@ -3725,11 +3726,11 @@ export function InventoryModuleView({
                         <label className="block text-xs font-medium text-slate-700 mb-1">
                           Expiry Date 2
                         </label>
-                        <input
-                          type="date"
+                        <DateInput
                           value={formSecondExpiry}
-                          onChange={(e) => setFormSecondExpiry(e.target.value)}
-                          className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
+                          onChange={(iso) => setFormSecondExpiry(iso)}
+                          allowMonthYear
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                         />
                       </div>
                     )}

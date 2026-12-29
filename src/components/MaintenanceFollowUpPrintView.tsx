@@ -38,11 +38,7 @@ export function MaintenanceFollowUpPrintView({
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const displayDate = `${d}/${m}/${y}`;
-  const displayMonthYear = new Date(
-    Number(y),
-    Math.max(0, Number(m) - 1),
-    Number(d)
-  ).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const displayMonthYear = `${m}/${y}`;
 
   const displayWard = wardName?.trim() || 'Ward 208 (CCU & SD)';
 

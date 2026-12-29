@@ -39,7 +39,7 @@ const SECTION_META: { id: CrashCartItemRow['sectionId'] | 'all' | 'signoffs'; la
 function formatSlashDate(iso: string): string {
   const [y, m, d] = iso.split('-');
   if (!y || !m || !d) return iso;
-  return `${d} / ${m} / ${y}`;
+  return `${d}/${m}/${y}`;
 }
 
 export function CrashCartView({

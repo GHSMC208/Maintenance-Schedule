@@ -104,14 +104,10 @@ export const CORE_CATEGORIES: CategoryMeta[] = [
 ];
 
 export function createDefaultSectionPeriodMeta(today: string): SectionPeriodMeta {
-  const [year, monthNum, day] = today.split('-');
-  const dt = new Date(Number(year), Math.max(0, Number(monthNum) - 1), Number(day));
-  const month = Number.isNaN(dt.getTime())
-    ? ''
-    : dt.toLocaleDateString('en-US', { month: 'long' });
+  const [year, monthNum] = today.split('-');
   return {
     wardNumber: '',
-    month,
+    month: monthNum || '',
     year: year || '',
   };
 }

@@ -5,7 +5,7 @@ import type {
   CylinderWeekStaffMember,
   OxygenCylinder,
 } from '../types/ward';
-import { addDaysIso } from '../utils/dateUtils';
+import { addDaysIso, formatSlashDate } from '../utils/dateUtils';
 
 export const MONTH_NAMES = [
   'January',
@@ -34,12 +34,7 @@ export const WEEKDAY_LABELS = [
 
 export function formatDdMmYy(dateStr: string | undefined): string {
   if (!dateStr) return '';
-  const trimmed = dateStr.trim();
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (isoMatch) {
-    return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1].slice(2)}`;
-  }
-  return trimmed;
+  return formatSlashDate(dateStr);
 }
 
 /**

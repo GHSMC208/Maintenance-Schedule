@@ -54,8 +54,7 @@ export function OxygenCylinderPrintView({
   weekScope = 'all',
   showAssignedStaffInCells = true,
 }: OxygenCylinderPrintViewProps) {
-  const monthLabel = MONTH_NAMES[(schedule.month - 1 + 12) % 12] || 'January';
-  const monthYearLabel = `${monthLabel} ${schedule.year}`;
+  const monthYearLabel = `${String(schedule.month).padStart(2, '0')}/${schedule.year}`;
   const weekdayLabel = WEEKDAY_LABELS[schedule.checkDayOfWeek] || 'Sunday';
   const totalWeeksInMonth = schedule.weeks.length;
 

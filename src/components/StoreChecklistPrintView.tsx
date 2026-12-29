@@ -8,6 +8,8 @@ import type {
 import {
   addMonthsIso,
   extractIsoDatesFromSlot,
+  formatMonthYear,
+  formatSlashDate,
   getCrashCartSlotExpirySeverity,
   getTodayIso,
 } from '../utils/dateUtils';
@@ -43,12 +45,7 @@ const TWO_UP_NEXT_PAGE_BUDGET_PX = 665;
 const PORTRAIT_PAGE_1_BUDGET_PX = 860;
 const PORTRAIT_NEXT_PAGE_BUDGET_PX = 955;
 
-function formatSlashDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
+
 
 function expiryHl(val: string, monthsWindow: 1 | 3 | 6 = 3): string {
   const todayIso = getTodayIso();
@@ -232,16 +229,11 @@ export function StoreChecklistPrintView({
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const defaultDate = `${d}/${m}/${y}`;
-  const defaultMonth = new Date(
-    Number(y),
-    Math.max(0, Number(m) - 1),
-    Number(d)
-  ).toLocaleDateString('en-US', { month: 'long' });
 
   const displayWard = meta?.wardNumber?.trim() || wardName;
-  const displayMonth = meta?.month?.trim() || defaultMonth;
+  const displayMonth = meta?.month?.trim() || m;
   const displayYear = meta?.year?.trim() || y;
-  const displayMonthYear = [displayMonth, displayYear].filter(Boolean).join(' ');
+  const displayMonthYear = formatMonthYear(`${displayMonth} ${displayYear}`) || `${m}/${y}`;
   const isNearExpiryOnly = printScope === 'near-expiry';
   const windowLabel =
     nearExpiryMonths === 1 ? '≤ 1 Month' : nearExpiryMonths === 6 ? '≤ 6 Months' : '≤ 3 Months';

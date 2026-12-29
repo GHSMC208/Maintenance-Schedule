@@ -23,7 +23,7 @@ import {
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { MAX_STAFF_PER_TASK } from '../data/initialWardData';
 import type { CategoryMeta, WardAccessControlState, WardStaffMember } from '../types/ward';
-import { getTodayIso } from '../utils/dateUtils';
+import { formatDateTime, formatMonthYear, getTodayIso } from '../utils/dateUtils';
 import {
   DEFAULT_STAFF_PASSWORD,
   deriveHospitalLocalPart,
@@ -546,7 +546,7 @@ export function AdminStaffAssignmentsView({
           </div>
           <div className="rounded-lg bg-white/15 backdrop-blur-sm px-3.5 py-2.5 ring-1 ring-white/20">
             <div className="text-[11px] text-violet-100 font-medium">
-              Active Month ({SHORT_MONTH_NAMES[currentMonth - 1]} {currentYear})
+              Active Month ({formatMonthYear(currentYear, currentMonth)})
             </div>
             <div className="text-sm font-semibold font-mono tabular-nums text-white mt-0.5">
               {selectedYear === currentYear
@@ -915,18 +915,7 @@ export function AdminStaffAssignmentsView({
                 {pendingResetRequests.map((req) => {
                   const draftPwd = resetPwdDrafts[req.id] ?? '';
                   const draftErr = resetPwdErrors[req.id] ?? '';
-                  const requestedDateLabel = (() => {
-                    try {
-                      return new Date(req.requestedAt).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      });
-                    } catch {
-                      return req.requestedAt.slice(0, 16);
-                    }
-                  })();
+                  const requestedDateLabel = formatDateTime(req.requestedAt);
 
                   return (
                     <div
@@ -1034,7 +1023,7 @@ export function AdminStaffAssignmentsView({
                   <th className="px-4 py-3">Staff Member</th>
                   <th className="px-4 py-3">Role / Title</th>
                   <th className="px-4 py-3 text-center">
-                    {SHORT_MONTH_NAMES[currentMonth - 1]} {currentYear} Tasks
+                    {formatMonthYear(currentYear, currentMonth)} Tasks
                   </th>
                   <th className="px-4 py-3 text-center">{selectedYear} Total Slots</th>
                   <th className="px-4 py-3 text-center">Status</th>

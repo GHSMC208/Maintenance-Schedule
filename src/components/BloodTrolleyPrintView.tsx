@@ -4,7 +4,13 @@ import type {
   SectionPeriodMeta,
   StoreStaffAssignment,
 } from '../types/ward';
-import { getCrashCartSlotExpirySeverity, getTodayIso } from '../utils/dateUtils';
+import {
+  formatMonthYear,
+  formatSlashDate,
+  getCrashCartSlotExpirySeverity,
+  getTodayIso,
+  normalizeDatesInText,
+} from '../utils/dateUtils';
 import type { StorePrintLayoutMode } from './StoreChecklistPrintView';
 
 export type BloodTrolleyPrintScope = 'both' | 'CCU' | 'SD';
@@ -54,15 +60,8 @@ const TWO_UP_NEXT_BUDGET_PX = 665;
 const PORTRAIT_PAGE_1_BUDGET_PX = 955;
 const PORTRAIT_NEXT_BUDGET_PX = 995;
 
-function formatSlashDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
 function getItemExpiryDisplay(item: InventoryItem): string {
-  if (item.expiryDisplay !== undefined) return item.expiryDisplay;
+  if (item.expiryDisplay !== undefined) return normalizeDatesInText(item.expiryDisplay);
   return formatSlashDate(item.expiryDate);
 }
 
@@ -321,20 +320,15 @@ export function BloodTrolleyPrintView({
   const today = getTodayIso();
   const [y, m, d] = today.split('-');
   const defaultDate = `${d}/${m}/${y}`;
-  const defaultMonth = new Date(
-    Number(y),
-    Math.max(0, Number(m) - 1),
-    Number(d)
-  ).toLocaleDateString('en-US', { month: 'long' });
 
   const rawWard = meta?.wardNumber?.trim() || wardName?.trim() || '208';
   const baseWard = rawWard.replace(/\s+(CCU|SD)$/i, '').trim() || '208';
   const wardUpper = baseWard.toUpperCase();
   const wardPrefix = wardUpper.startsWith('WARD ') ? wardUpper : `WARD ${wardUpper}`;
 
-  const displayMonth = meta?.month?.trim() || defaultMonth;
+  const displayMonth = meta?.month?.trim() || m;
   const displayYear = meta?.year?.trim() || y;
-  const displayMonthYear = [displayMonth, displayYear].filter(Boolean).join(' ');
+  const displayMonthYear = formatMonthYear(`${displayMonth} ${displayYear}`) || `${m}/${y}`;
 
   const staffAssignments: StoreStaffAssignment[] =
     meta?.staffAssignments && meta.staffAssignments.length > 0
