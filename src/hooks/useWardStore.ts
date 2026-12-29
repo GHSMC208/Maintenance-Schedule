@@ -87,10 +87,8 @@ import type {
 import {
   addDaysIso,
   addMonthsIso,
-  formatMonthYear,
-  formatSlashDate,
+  autoCorrectDateInput,
   getTodayIso,
-  normalizeDatesInText,
 } from '../utils/dateUtils';
 import {
   DEFAULT_ADMIN_PASSWORD,
@@ -957,38 +955,33 @@ function hydrateParsedStore(
 }
 
 function normalizeStoreDates(store: WardStoreData): WardStoreData {
-  const normalizeMonthField = (rawMonth: string | undefined, rawYear: string | undefined): string => {
-    const m = (rawMonth || '').trim();
-    if (!m) return '';
-    if (/^\d{2}$/.test(m)) return m;
-    if (/^\d{1}$/.test(m)) return m.padStart(2, '0');
-    const converted = formatMonthYear(`${m} ${(rawYear || '2026').trim()}`);
-    if (/^\d{2}\/\d{4}$/.test(converted)) return converted.split('/')[0];
-    return m;
-  };
+  const normalizeMonthField = (rawMonth: string | undefined): string =>
+    autoCorrectDateInput(rawMonth || '', 'month-only');
+  const normalizeYearField = (rawYear: string | undefined): string =>
+    autoCorrectDateInput(rawYear || '', 'year-only');
 
   const nextCrashCarts = (store.crashCarts || []).map((cart) => ({
     ...cart,
-    checkDate: normalizeDatesInText(cart.checkDate),
-    nextDueDate: normalizeDatesInText(cart.nextDueDate),
-    pharmacistDate: normalizeDatesInText(cart.pharmacistDate),
-    biomedDate: normalizeDatesInText(cart.biomedDate),
-    qualityNurseDate: normalizeDatesInText(cart.qualityNurseDate),
+    checkDate: autoCorrectDateInput(cart.checkDate, 'date'),
+    nextDueDate: autoCorrectDateInput(cart.nextDueDate, 'date'),
+    pharmacistDate: autoCorrectDateInput(cart.pharmacistDate, 'date'),
+    biomedDate: autoCorrectDateInput(cart.biomedDate, 'date'),
+    qualityNurseDate: autoCorrectDateInput(cart.qualityNurseDate, 'date'),
     items: cart.items.map((it) => ({
       ...it,
-      slots: it.slots.map((s) => normalizeDatesInText(s)),
+      slots: it.slots.map((s) => autoCorrectDateInput(s, 'multi-text')),
     })),
   }));
 
   const nextInventory = (store.inventory || []).map((it) =>
     it.expiryDisplay !== undefined
-      ? { ...it, expiryDisplay: normalizeDatesInText(it.expiryDisplay) }
+      ? { ...it, expiryDisplay: autoCorrectDateInput(it.expiryDisplay, 'multi-text') }
       : it
   );
 
   const nextCylinders = (store.oxygenCylinders || []).map((cyl) =>
     cyl.dateOfFilling
-      ? { ...cyl, dateOfFilling: formatSlashDate(cyl.dateOfFilling) }
+      ? { ...cyl, dateOfFilling: autoCorrectDateInput(cyl.dateOfFilling, 'date-or-month') }
       : cyl
   );
 
@@ -999,7 +992,7 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
           const nextRecords: Record<string, CylinderWeekRowRecord> = {};
           for (const [cylId, rec] of Object.entries(wk.records || {})) {
             nextRecords[cylId] = rec.date
-              ? { ...rec, date: formatSlashDate(rec.date) }
+              ? { ...rec, date: autoCorrectDateInput(rec.date, 'date') }
               : rec;
           }
           return { ...wk, records: nextRecords };
@@ -1010,11 +1003,14 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
   const nextEnvMeta = store.environmentalRoundMeta
     ? {
         ...store.environmentalRoundMeta,
-        inspectionDateMonth: formatMonthYear(store.environmentalRoundMeta.inspectionDateMonth),
+        inspectionDateMonth: autoCorrectDateInput(
+          store.environmentalRoundMeta.inspectionDateMonth,
+          'month-year'
+        ),
         followUpRows: (store.environmentalRoundMeta.followUpRows || []).map((r) => ({
           ...r,
-          date: normalizeDatesInText(r.date),
-          dateCompleted: normalizeDatesInText(r.dateCompleted),
+          date: autoCorrectDateInput(r.date, 'date'),
+          dateCompleted: autoCorrectDateInput(r.dateCompleted, 'date'),
         })),
       }
     : store.environmentalRoundMeta;
@@ -1022,19 +1018,24 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
   const nextTransferBagMeta = store.transferBagMeta
     ? {
         ...store.transferBagMeta,
-        month: normalizeMonthField(store.transferBagMeta.month, store.transferBagMeta.year),
-        date: formatSlashDate(store.transferBagMeta.date),
+        month: normalizeMonthField(store.transferBagMeta.month),
+        year: normalizeYearField(store.transferBagMeta.year),
+        date: autoCorrectDateInput(store.transferBagMeta.date, 'date'),
       }
     : store.transferBagMeta;
 
   const nextIvMedsAuditMeta = store.ivMedsAuditMeta
     ? (() => {
-        const nm = normalizeMonthField(store.ivMedsAuditMeta.month, store.ivMedsAuditMeta.year);
-        const ny = (store.ivMedsAuditMeta.year || '').trim();
+        const nm = normalizeMonthField(store.ivMedsAuditMeta.month);
+        const ny = normalizeYearField(store.ivMedsAuditMeta.year);
         return {
           ...store.ivMedsAuditMeta,
           month: nm,
-          monthYear: nm && ny ? `${nm}/${ny}` : formatMonthYear(store.ivMedsAuditMeta.monthYear),
+          year: ny,
+          monthYear:
+            nm && ny
+              ? `${nm}/${ny}`
+              : autoCorrectDateInput(store.ivMedsAuditMeta.monthYear, 'month-year'),
         };
       })()
     : store.ivMedsAuditMeta;
@@ -1045,7 +1046,8 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
           key,
           {
             ...meta,
-            month: normalizeMonthField(meta.month, meta.year),
+            month: normalizeMonthField(meta.month),
+            year: normalizeYearField(meta.year),
           },
         ])
       )
@@ -1054,13 +1056,13 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
   const pf = store.pharmacyForms;
   const normalizeWeeklyForm = (wf: WeeklyStockChecklistForm): WeeklyStockChecklistForm => ({
     ...wf,
-    month: formatMonthYear(wf.month),
-    weekDates: wf.weekDates.map((d) => normalizeDatesInText(d)),
+    month: autoCorrectDateInput(wf.month, 'month-year'),
+    weekDates: wf.weekDates.map((d) => autoCorrectDateInput(d, 'date')),
     rows: wf.rows.map((r) => ({
       ...r,
       checks: r.checks.map((c) => ({
         ...c,
-        expDate: normalizeDatesInText(c.expDate),
+        expDate: autoCorrectDateInput(c.expDate, 'multi-text'),
       })),
     })),
   });
@@ -1069,11 +1071,11 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
         ...pf,
         cad: {
           ...pf.cad,
-          month: formatMonthYear(pf.cad.month),
-          dayDates: pf.cad.dayDates.map((d) => normalizeDatesInText(d)),
+          month: autoCorrectDateInput(pf.cad.month, 'month-year'),
+          dayDates: pf.cad.dayDates.map((d) => autoCorrectDateInput(d, 'date')),
           rows: pf.cad.rows.map((r) => ({
             ...r,
-            expiryDate: normalizeDatesInText(r.expiryDate),
+            expiryDate: autoCorrectDateInput(r.expiryDate, 'multi-text'),
           })),
         },
         weeklyForms: {
@@ -1085,22 +1087,22 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
         },
         monthlyStore: {
           ...pf.monthlyStore,
-          monthYear: formatMonthYear(pf.monthlyStore.monthYear),
-          date: formatSlashDate(pf.monthlyStore.date),
+          monthYear: autoCorrectDateInput(pf.monthlyStore.monthYear, 'month-year'),
+          date: autoCorrectDateInput(pf.monthlyStore.date, 'date'),
           rows: pf.monthlyStore.rows.map((r) => ({
             ...r,
-            expiryDate1: normalizeDatesInText(r.expiryDate1),
-            expiryDate2: normalizeDatesInText(r.expiryDate2),
+            expiryDate1: autoCorrectDateInput(r.expiryDate1, 'multi-text'),
+            expiryDate2: autoCorrectDateInput(r.expiryDate2, 'multi-text'),
           })),
         },
         requestForm: {
           ...pf.requestForm,
-          requestDate: formatSlashDate(pf.requestForm.requestDate),
-          preparationDate: formatSlashDate(pf.requestForm.preparationDate),
-          receivingDate: formatSlashDate(pf.requestForm.receivingDate),
+          requestDate: autoCorrectDateInput(pf.requestForm.requestDate, 'date'),
+          preparationDate: autoCorrectDateInput(pf.requestForm.preparationDate, 'date'),
+          receivingDate: autoCorrectDateInput(pf.requestForm.receivingDate, 'date'),
           rows: pf.requestForm.rows.map((r) => ({
             ...r,
-            expiryDate: normalizeDatesInText(r.expiryDate),
+            expiryDate: autoCorrectDateInput(r.expiryDate, 'multi-text'),
           })),
         },
       }
@@ -1450,6 +1452,10 @@ export function useWardStore() {
   const addInventoryItem = (item: Omit<InventoryItem, 'id'>) => {
     const newItem: InventoryItem = {
       ...item,
+      expiryDisplay:
+        item.expiryDisplay !== undefined
+          ? autoCorrectDateInput(item.expiryDisplay, 'multi-text')
+          : undefined,
       id: `inv-${Date.now().toString(36)}`,
     };
     setData((prev) => ({
@@ -1471,6 +1477,10 @@ export function useWardStore() {
     const stamp = Date.now().toString(36);
     const created: InventoryItem[] = itemsToAdd.map((item, idx) => ({
       ...item,
+      expiryDisplay:
+        item.expiryDisplay !== undefined
+          ? autoCorrectDateInput(item.expiryDisplay, 'multi-text')
+          : undefined,
       id: `inv-${stamp}-${idx + 1}`,
     }));
     setData((prev) => ({
@@ -1480,9 +1490,15 @@ export function useWardStore() {
   };
 
   const updateInventoryItem = (itemId: string, patch: Partial<InventoryItem>) => {
+    const normalizedPatch: Partial<InventoryItem> =
+      patch.expiryDisplay !== undefined
+        ? { ...patch, expiryDisplay: autoCorrectDateInput(patch.expiryDisplay, 'multi-text') }
+        : patch;
     setData((prev) => ({
       ...prev,
-      inventory: prev.inventory.map((it) => (it.id === itemId ? { ...it, ...patch } : it)),
+      inventory: prev.inventory.map((it) =>
+        it.id === itemId ? { ...it, ...normalizedPatch } : it
+      ),
     }));
   };
 
@@ -2056,10 +2072,14 @@ export function useWardStore() {
   };
 
   const updateOxygenCylinder = (cylinderId: string, patch: Partial<OxygenCylinder>) => {
+    const normalizedPatch: Partial<OxygenCylinder> =
+      patch.dateOfFilling !== undefined
+        ? { ...patch, dateOfFilling: autoCorrectDateInput(patch.dateOfFilling, 'date-or-month') }
+        : patch;
     setData((prev) => ({
       ...prev,
       oxygenCylinders: prev.oxygenCylinders.map((c) =>
-        c.id === cylinderId ? { ...c, ...patch } : c
+        c.id === cylinderId ? { ...c, ...normalizedPatch } : c
       ),
     }));
   };
@@ -2067,6 +2087,9 @@ export function useWardStore() {
   const addOxygenCylinder = (cyl: Omit<OxygenCylinder, 'id'>) => {
     const newCyl: OxygenCylinder = {
       ...cyl,
+      dateOfFilling: cyl.dateOfFilling
+        ? autoCorrectDateInput(cyl.dateOfFilling, 'date-or-month')
+        : cyl.dateOfFilling,
       id: `ox-${Date.now().toString(36)}`,
     };
     setData((prev) => ({
@@ -3233,9 +3256,10 @@ export function useWardStore() {
       ),
       lastBackupDate: today,
     };
+    const normalizedImported = normalizeStoreDates(importedBase);
     setData({
-      ...importedBase,
-      ...hydrateAndPruneHistory(importedBase, today),
+      ...normalizedImported,
+      ...hydrateAndPruneHistory(normalizedImported, today),
     });
   };
 

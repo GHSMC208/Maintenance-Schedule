@@ -4,6 +4,7 @@ import type { PermissionLevel } from '../types/auth';
 import type { CrashCartChecklist, CrashCartItemRow } from '../types/ward';
 import {
   addDaysIso,
+  autoCorrectDateInput,
   getCrashCartSlotExpirySeverity,
   getTodayIso,
   parseCrashCartReferenceDate,
@@ -208,23 +209,35 @@ export function CrashCartView({
         <div className="pt-3 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
-              Check Date (DD / MM / YYYY)
+              Check Date (dd/mm/yyyy)
             </label>
             <input
               type="text"
               value={activeCart.checkDate}
               onChange={(e) => onUpdateCart(activeCart.id, { checkDate: e.target.value })}
+              onBlur={(e) =>
+                onUpdateCart(activeCart.id, {
+                  checkDate: autoCorrectDateInput(e.target.value, 'date'),
+                })
+              }
+              placeholder="dd/mm/yyyy"
               className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
             />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-slate-500 mb-1">
-              Next Due (DD / MM / YYYY)
+              Next Due (dd/mm/yyyy)
             </label>
             <input
               type="text"
               value={activeCart.nextDueDate}
               onChange={(e) => onUpdateCart(activeCart.id, { nextDueDate: e.target.value })}
+              onBlur={(e) =>
+                onUpdateCart(activeCart.id, {
+                  nextDueDate: autoCorrectDateInput(e.target.value, 'date'),
+                })
+              }
+              placeholder="dd/mm/yyyy"
               className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
             />
           </div>
@@ -413,6 +426,14 @@ export function CrashCartView({
                                       onChange={(e) =>
                                         onUpdateSlot(activeCart.id, item.id, idx, e.target.value)
                                       }
+                                      onBlur={(e) =>
+                                        onUpdateSlot(
+                                          activeCart.id,
+                                          item.id,
+                                          idx,
+                                          autoCorrectDateInput(e.target.value, 'multi-text')
+                                        )
+                                      }
                                       placeholder={`Slot ${idx + 1}`}
                                       className={`px-2 py-1 text-xs font-mono border rounded focus:outline-none focus:ring-2 focus:ring-teal-700 ${slotClass}`}
                                     />
@@ -566,10 +587,15 @@ export function CrashCartView({
                   />
                   <input
                     type="text"
-                    placeholder="Date (DD / MM / YYYY)"
+                    placeholder="dd/mm/yyyy"
                     value={activeCart.pharmacistDate}
                     onChange={(e) =>
                       onUpdateCart(activeCart.id, { pharmacistDate: e.target.value })
+                    }
+                    onBlur={(e) =>
+                      onUpdateCart(activeCart.id, {
+                        pharmacistDate: autoCorrectDateInput(e.target.value, 'date'),
+                      })
                     }
                     className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md"
                   />
@@ -597,9 +623,14 @@ export function CrashCartView({
                   />
                   <input
                     type="text"
-                    placeholder="Date (DD / MM / YYYY)"
+                    placeholder="dd/mm/yyyy"
                     value={activeCart.biomedDate}
                     onChange={(e) => onUpdateCart(activeCart.id, { biomedDate: e.target.value })}
+                    onBlur={(e) =>
+                      onUpdateCart(activeCart.id, {
+                        biomedDate: autoCorrectDateInput(e.target.value, 'date'),
+                      })
+                    }
                     className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md"
                   />
                 </div>
@@ -628,10 +659,15 @@ export function CrashCartView({
                   />
                   <input
                     type="text"
-                    placeholder="Date (DD / MM / YYYY)"
+                    placeholder="dd/mm/yyyy"
                     value={activeCart.qualityNurseDate}
                     onChange={(e) =>
                       onUpdateCart(activeCart.id, { qualityNurseDate: e.target.value })
+                    }
+                    onBlur={(e) =>
+                      onUpdateCart(activeCart.id, {
+                        qualityNurseDate: autoCorrectDateInput(e.target.value, 'date'),
+                      })
                     }
                     className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md"
                   />

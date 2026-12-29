@@ -31,6 +31,7 @@ import type {
   OxygenCylinder,
 } from '../types/ward';
 import {
+  autoCorrectDateInput,
   daysBetween,
   formatShortDate,
   getCylinderPressureState,
@@ -255,7 +256,7 @@ export function OxygenCylinderView({
       unit: formUnit,
       size: derivedSize,
       sizeLiters: liters,
-      dateOfFilling: formFillingDate.trim(),
+      dateOfFilling: autoCorrectDateInput(formFillingDate, 'date'),
       typeOfGas: formGasType.trim() || 'OXYGEN',
       cylinderType: formCylType.trim() || 'Aluminium',
       conditionStatus: formCondition.trim() || 'GOOD/ green',
@@ -1141,6 +1142,9 @@ export function OxygenCylinderView({
                     type="text"
                     value={formFillingDate}
                     onChange={(e) => setFormFillingDate(e.target.value)}
+                    onBlur={(e) =>
+                      setFormFillingDate(autoCorrectDateInput(e.target.value, 'date'))
+                    }
                     placeholder="dd/mm/yyyy"
                     className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />

@@ -24,6 +24,7 @@ import type {
   ScheduleTask,
 } from '../types/ward';
 import {
+  autoCorrectDateInput,
   formatShortDate,
   getExpiryStatus,
   getTaskDueState,
@@ -455,6 +456,11 @@ export function IvMedsModuleView({
                 type="text"
                 value={auditMeta.month ?? ''}
                 onChange={(e) => onUpdateAuditMeta({ month: e.target.value })}
+                onBlur={(e) =>
+                  onUpdateAuditMeta({
+                    month: autoCorrectDateInput(e.target.value, 'month-only'),
+                  })
+                }
                 placeholder="mm (e.g., 12)"
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
@@ -465,6 +471,11 @@ export function IvMedsModuleView({
                 type="text"
                 value={auditMeta.year ?? ''}
                 onChange={(e) => onUpdateAuditMeta({ year: e.target.value })}
+                onBlur={(e) =>
+                  onUpdateAuditMeta({
+                    year: autoCorrectDateInput(e.target.value, 'year-only'),
+                  })
+                }
                 placeholder="2026"
                 className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />

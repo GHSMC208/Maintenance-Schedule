@@ -35,6 +35,7 @@ import type {
   TransferBagChecklistMeta,
 } from '../types/ward';
 import {
+  autoCorrectDateInput,
   daysBetween,
   formatShortDate,
   getExpiryStatus,
@@ -692,9 +693,14 @@ export function InventoryModuleView({
     if (editingItem ? !canEdit : !canFull) return;
     if (!formName.trim()) return;
 
+    const normalizedExpiryDisplay =
+      isPrepRoom || isBloodTrolley
+        ? autoCorrectDateInput(formExpiryDisplay, 'multi-text')
+        : '';
+
     const computedExpiryDate =
       isPrepRoom || isBloodTrolley
-        ? getEarliestIsoFromExpiryText(formExpiryDisplay)
+        ? getEarliestIsoFromExpiryText(normalizedExpiryDisplay)
         : formExpiry
           ? formExpiry
           : null;
@@ -739,7 +745,7 @@ export function InventoryModuleView({
         isStore || isEquipmentModule ? formOtherCode.trim() || undefined : editingItem?.otherCode,
       expiryDate: computedExpiryDate,
       expiryDisplay:
-        isPrepRoom || isBloodTrolley ? formExpiryDisplay.trim() : editingItem?.expiryDisplay,
+        isPrepRoom || isBloodTrolley ? normalizedExpiryDisplay : editingItem?.expiryDisplay,
       secondExpiryDate:
         isStore || isProcedureTrolley
           ? formSecondExpiry
@@ -861,6 +867,11 @@ export function InventoryModuleView({
                     type="text"
                     value={sectionMeta?.month || ''}
                     onChange={(e) => onUpdateSectionMeta({ month: e.target.value })}
+                    onBlur={(e) =>
+                      onUpdateSectionMeta({
+                        month: autoCorrectDateInput(e.target.value, 'month-only'),
+                      })
+                    }
                     placeholder="mm (e.g., 12)"
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
@@ -871,6 +882,11 @@ export function InventoryModuleView({
                     type="text"
                     value={sectionMeta?.year || ''}
                     onChange={(e) => onUpdateSectionMeta({ year: e.target.value })}
+                    onBlur={(e) =>
+                      onUpdateSectionMeta({
+                        year: autoCorrectDateInput(e.target.value, 'year-only'),
+                      })
+                    }
                     placeholder="2026"
                     className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                   />
@@ -1308,6 +1324,11 @@ export function InventoryModuleView({
                   type="text"
                   value={sectionMeta?.month || ''}
                   onChange={(e) => onUpdateSectionMeta({ month: e.target.value })}
+                  onBlur={(e) =>
+                    onUpdateSectionMeta({
+                      month: autoCorrectDateInput(e.target.value, 'month-only'),
+                    })
+                  }
                   placeholder="mm (e.g., 12)"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
@@ -1318,6 +1339,11 @@ export function InventoryModuleView({
                   type="text"
                   value={sectionMeta?.year || ''}
                   onChange={(e) => onUpdateSectionMeta({ year: e.target.value })}
+                  onBlur={(e) =>
+                    onUpdateSectionMeta({
+                      year: autoCorrectDateInput(e.target.value, 'year-only'),
+                    })
+                  }
                   placeholder="2026"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
@@ -1445,6 +1471,11 @@ export function InventoryModuleView({
                   type="text"
                   value={transferBagMeta?.month || ''}
                   onChange={(e) => onUpdateTransferBagMeta?.({ month: e.target.value })}
+                  onBlur={(e) =>
+                    onUpdateTransferBagMeta?.({
+                      month: autoCorrectDateInput(e.target.value, 'month-only'),
+                    })
+                  }
                   placeholder="mm (e.g., 12)"
                   className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
@@ -1455,6 +1486,11 @@ export function InventoryModuleView({
                   type="text"
                   value={transferBagMeta?.year || ''}
                   onChange={(e) => onUpdateTransferBagMeta?.({ year: e.target.value })}
+                  onBlur={(e) =>
+                    onUpdateTransferBagMeta?.({
+                      year: autoCorrectDateInput(e.target.value, 'year-only'),
+                    })
+                  }
                   placeholder="2026"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
@@ -1475,6 +1511,11 @@ export function InventoryModuleView({
                   type="text"
                   value={transferBagMeta?.date || ''}
                   onChange={(e) => onUpdateTransferBagMeta?.({ date: e.target.value })}
+                  onBlur={(e) =>
+                    onUpdateTransferBagMeta?.({
+                      date: autoCorrectDateInput(e.target.value, 'date'),
+                    })
+                  }
                   placeholder="dd/mm/yyyy"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                 />
@@ -3709,6 +3750,9 @@ export function InventoryModuleView({
                           type="text"
                           value={formExpiryDisplay}
                           onChange={(e) => setFormExpiryDisplay(e.target.value)}
+                          onBlur={(e) =>
+                            setFormExpiryDisplay(autoCorrectDateInput(e.target.value, 'multi-text'))
+                          }
                           placeholder="e.g., 09/2030, 10/2029 or 16/08/2030 or NIL"
                           className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
                         />

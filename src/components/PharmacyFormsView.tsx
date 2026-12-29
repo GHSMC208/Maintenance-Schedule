@@ -32,6 +32,7 @@ import type {
   WeeklyStockRow,
 } from '../types/ward';
 import {
+  autoCorrectDateInput,
   formatMonthYear,
   getCrashCartSlotExpirySeverity,
   getExpiryStatus,
@@ -686,6 +687,7 @@ function CadEditor({
             type="text"
             value={form.month}
             onChange={(e) => onChange({ month: e.target.value })}
+            onBlur={(e) => onChange({ month: autoCorrectDateInput(e.target.value, 'month-year') })}
             placeholder="mm/yyyy"
             className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
           />
@@ -712,6 +714,9 @@ function CadEditor({
                     type="text"
                     value={d}
                     onChange={(e) => updateDayDate(dIdx, e.target.value)}
+                    onBlur={(e) =>
+                      updateDayDate(dIdx, autoCorrectDateInput(e.target.value, 'date'))
+                    }
                     placeholder={`Day ${dIdx + 1}`}
                     className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-slate-200 rounded"
                   />
@@ -766,7 +771,14 @@ function CadEditor({
                       type="text"
                       value={row.expiryDate}
                       onChange={(e) => updateRowField(rIdx, 'expiryDate', e.target.value)}
-                      placeholder="DD/MM/YYYY"
+                      onBlur={(e) =>
+                        updateRowField(
+                          rIdx,
+                          'expiryDate',
+                          autoCorrectDateInput(e.target.value, 'date-or-month')
+                        )
+                      }
+                      placeholder="dd/mm/yyyy"
                       className={`w-full px-1.5 py-1 text-[11px] font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${expClass}`}
                     />
                   </td>
@@ -934,6 +946,7 @@ function WeeklyStockEditor({
             type="text"
             value={form.month}
             onChange={(e) => onChange({ month: e.target.value })}
+            onBlur={(e) => onChange({ month: autoCorrectDateInput(e.target.value, 'month-year') })}
             placeholder="mm/yyyy"
             className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
           />
@@ -965,6 +978,9 @@ function WeeklyStockEditor({
                       type="text"
                       value={wd}
                       onChange={(e) => updateWeekDate(idx, e.target.value)}
+                      onBlur={(e) =>
+                        updateWeekDate(idx, autoCorrectDateInput(e.target.value, 'date'))
+                      }
                       placeholder={`Wk ${idx + 1}`}
                       className="w-full px-1.5 py-0.5 text-[11px] font-mono bg-white border border-slate-200 rounded"
                     />
@@ -1050,7 +1066,15 @@ function WeeklyStockEditor({
                           type="text"
                           value={chk.expDate}
                           onChange={(e) => updateRowCheck(rIdx, wIdx, 'expDate', e.target.value)}
-                          placeholder="Exp"
+                          onBlur={(e) =>
+                            updateRowCheck(
+                              rIdx,
+                              wIdx,
+                              'expDate',
+                              autoCorrectDateInput(e.target.value, 'date-or-month')
+                            )
+                          }
+                          placeholder="dd/mm/yyyy"
                           className={`w-full px-1 py-1 text-[11px] font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${expClass}`}
                         />
                       </div>
@@ -1589,7 +1613,10 @@ function PharmacyRequestEditor({
                 type="text"
                 value={form.requestDate}
                 onChange={(e) => onChange({ requestDate: e.target.value })}
-                placeholder="DD/MM/YYYY"
+                onBlur={(e) =>
+                  onChange({ requestDate: autoCorrectDateInput(e.target.value, 'date') })
+                }
+                placeholder="dd/mm/yyyy"
                 className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
             </div>
@@ -1766,7 +1793,14 @@ function PharmacyRequestEditor({
                         type="text"
                         value={row.expiryDate}
                         onChange={(e) => updateRowField(rIdx, 'expiryDate', e.target.value)}
-                        placeholder="DD/MM/YYYY"
+                        onBlur={(e) =>
+                          updateRowField(
+                            rIdx,
+                            'expiryDate',
+                            autoCorrectDateInput(e.target.value, 'date-or-month')
+                          )
+                        }
+                        placeholder="dd/mm/yyyy"
                         className={`w-full px-1.5 py-1 text-xs font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${expClass}`}
                       />
                     </td>
@@ -1832,7 +1866,10 @@ function PharmacyRequestEditor({
                   type="text"
                   value={form.preparationDate}
                   onChange={(e) => onChange({ preparationDate: e.target.value })}
-                  placeholder="DD/MM/YYYY"
+                  onBlur={(e) =>
+                    onChange({ preparationDate: autoCorrectDateInput(e.target.value, 'date') })
+                  }
+                  placeholder="dd/mm/yyyy"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md"
                 />
               </div>
@@ -1885,7 +1922,10 @@ function PharmacyRequestEditor({
                   type="text"
                   value={form.receivingDate}
                   onChange={(e) => onChange({ receivingDate: e.target.value })}
-                  placeholder="DD/MM/YYYY"
+                  onBlur={(e) =>
+                    onChange({ receivingDate: autoCorrectDateInput(e.target.value, 'date') })
+                  }
+                  placeholder="dd/mm/yyyy"
                   className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-md"
                 />
               </div>

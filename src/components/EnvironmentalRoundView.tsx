@@ -29,7 +29,7 @@ import type {
   RoundCheckResult,
   TaskFrequency,
 } from '../types/ward';
-import { getTodayIso } from '../utils/dateUtils';
+import { autoCorrectDateInput, getTodayIso } from '../utils/dateUtils';
 import { EnvironmentalRoundPrintView } from './EnvironmentalRoundPrintView';
 import { ReadOnlyBanner, ReadOnlySurface } from './ReadOnlyBanner';
 
@@ -424,6 +424,11 @@ export function EnvironmentalRoundView({
                 type="text"
                 value={meta.inspectionDateMonth}
                 onChange={(e) => onUpdateRoundMeta({ inspectionDateMonth: e.target.value })}
+                onBlur={(e) =>
+                  onUpdateRoundMeta({
+                    inspectionDateMonth: autoCorrectDateInput(e.target.value, 'month-year'),
+                  })
+                }
                 placeholder="mm/yyyy"
                 className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700"
               />
@@ -967,6 +972,11 @@ export function EnvironmentalRoundView({
                             onChange={(e) =>
                               handleUpdateFollowUpRow(row.id, { date: e.target.value })
                             }
+                            onBlur={(e) =>
+                              handleUpdateFollowUpRow(row.id, {
+                                date: autoCorrectDateInput(e.target.value, 'date'),
+                              })
+                            }
                             placeholder="dd/mm/yyyy"
                             className="w-full px-2 py-1 text-xs font-mono border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                           />
@@ -1001,7 +1011,12 @@ export function EnvironmentalRoundView({
                             onChange={(e) =>
                               handleUpdateFollowUpRow(row.id, { dateCompleted: e.target.value })
                             }
-                            placeholder="PENDING or date"
+                            onBlur={(e) =>
+                              handleUpdateFollowUpRow(row.id, {
+                                dateCompleted: autoCorrectDateInput(e.target.value, 'date'),
+                              })
+                            }
+                            placeholder="PENDING or dd/mm/yyyy"
                             className="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-teal-700"
                           />
                         </td>
