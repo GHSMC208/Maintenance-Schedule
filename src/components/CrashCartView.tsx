@@ -438,10 +438,10 @@ export function CrashCartView({
                                         const isExtraSlot = idx >= defaultCount;
                                         const slotClass =
                                           sev === 'expired'
-                                            ? 'bg-rose-100 border-rose-400 text-rose-900 font-semibold'
+                                            ? 'bg-rose-100 border-rose-400 text-rose-900'
                                             : sev === 'near-3m'
-                                              ? 'bg-amber-100 border-amber-400 text-amber-950 font-semibold'
-                                              : 'bg-white border-slate-200';
+                                              ? 'bg-amber-100 border-amber-400 text-amber-950'
+                                              : 'bg-white border-slate-200 text-slate-900';
                                         return (
                                           <div
                                             key={`${item.id}-${idx}`}
@@ -480,8 +480,8 @@ export function CrashCartView({
                                                 }
                                               }}
                                               placeholder={`Slot ${idx + 1}`}
-                                              className={`w-full px-2 py-1 text-xs font-mono border rounded focus:outline-none focus:ring-2 focus:ring-teal-700 ${
-                                                isExtraSlot && canEdit ? 'pr-6' : ''
+                                              className={`w-full px-2.5 py-1.5 text-[13px] font-mono font-bold tabular-nums tracking-tight placeholder:font-normal placeholder:text-slate-400 border rounded focus:outline-none focus:ring-2 focus:ring-teal-700 ${
+                                                isExtraSlot && canEdit ? 'pr-7' : ''
                                               } ${slotClass}`}
                                             />
                                             {isExtraSlot && canEdit && (

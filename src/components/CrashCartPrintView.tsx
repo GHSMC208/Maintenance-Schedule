@@ -21,15 +21,18 @@ function OfficialHeader() {
   );
 }
 
+const UNIFIED_EXPIRY_TEXT_CLASS =
+  'appendix2-sans text-[9.5px] font-bold leading-tight tracking-[0.01em] tabular-nums';
+
 function slotHighlightClass(slotValue: string, refDate: string): string {
   const sev = getCrashCartSlotExpirySeverity(slotValue, refDate);
   if (sev === 'expired') {
-    return 'bg-[#fecaca] text-[#7f1d1d] font-bold';
+    return 'bg-[#fecaca] text-[#7f1d1d]';
   }
   if (sev === 'near-3m') {
-    return 'bg-[#fef08a] text-black font-bold';
+    return 'bg-[#fef08a] text-black';
   }
-  return '';
+  return 'text-black';
 }
 
 function getDefaultSlotCount(cellLayout: CrashCartItemRow['cellLayout']): number {
@@ -53,7 +56,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
   const totalCells = Math.ceil(count / cols) * cols;
   const rows = totalCells / cols;
   const gridColClass = cols === 2 ? 'grid-cols-2' : 'grid-cols-3';
-  const cellText = compact || count > 4 ? 'text-[8px]' : 'text-[8.5px]';
+  const cellMinH = compact ? 'min-h-[15px]' : 'min-h-[16px]';
 
   return (
     <div className={`grid ${gridColClass} h-full`}>
@@ -66,7 +69,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1px] ${cellText} leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${cellMinH} flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -77,8 +80,7 @@ function renderDynamicExpiryGrid(slots: string[], refDate: string, compact = fal
 }
 
 function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = false) {
-  const minH = compact ? 'min-h-[15px]' : 'min-h-[19px]';
-  const textSz = compact ? 'text-[8.5px]' : 'text-[9.5px]';
+  const minH = compact ? 'min-h-[16px]' : 'min-h-[19px]';
 
   if (item.slots.length > getDefaultSlotCount(item.cellLayout)) {
     return renderDynamicExpiryGrid(item.slots, refDate, compact);
@@ -89,7 +91,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
     const hl = slotHighlightClass(val, refDate);
     return (
       <div
-        className={`px-1.5 py-0.5 ${textSz} leading-tight text-center ${minH} h-full flex items-center justify-center ${hl}`}
+        className={`px-1.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center ${minH} h-full flex items-center justify-center ${hl}`}
       >
         {val}
       </div>
@@ -104,12 +106,12 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
     return (
       <div className={`grid grid-cols-12 h-full ${minH}`}>
         <div
-          className={`col-span-9 border-r border-black px-1.5 py-0.5 ${textSz} leading-tight text-center flex items-center justify-center ${hl0}`}
+          className={`col-span-9 border-r border-black px-1.5 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${hl0}`}
         >
           {v0}
         </div>
         <div
-          className={`col-span-3 px-1 py-0.5 ${textSz} leading-tight text-center flex items-center justify-center ${hl1}`}
+          className={`col-span-3 px-1 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${hl1}`}
         >
           {v1}
         </div>
@@ -125,7 +127,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${idx < 2 ? 'border-r border-black ' : ''}px-1 py-0.5 text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${idx < 2 ? 'border-r border-black ' : ''}px-1 py-0.5 ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -145,7 +147,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
           return (
             <div
               key={idx}
-              className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8.5px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+              className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[15px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
             >
               {val}
             </div>
@@ -165,7 +167,7 @@ function renderExpiryGrid(item: CrashCartItemRow, refDate: string, compact = fal
         return (
           <div
             key={idx}
-            className={`${borderRight}${borderBottom}px-1 py-[1px] text-[8px] leading-tight text-center min-h-[14px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
+            className={`${borderRight}${borderBottom}px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center min-h-[15px] flex items-center justify-center ${slotHighlightClass(val, refDate)}`}
           >
             {val}
           </div>
@@ -183,14 +185,14 @@ function renderPage23ExpiryGrid(item: CrashCartItemRow, refDate: string, compact
     const v0 = normalizeDatesInText(item.slots[0] || '');
     const v1 = normalizeDatesInText(item.slots[1] || '');
     return (
-      <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[15px]' : 'min-h-[17px]'}`}>
+      <div className={`grid grid-cols-2 h-full ${compact ? 'min-h-[16px]' : 'min-h-[18px]'}`}>
         <div
-          className={`border-r border-black px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
+          className={`border-r border-black px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v0, refDate)}`}
         >
           {v0}
         </div>
         <div
-          className={`px-1 py-[1px] text-[8.5px] leading-tight text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
+          className={`px-1 py-[1.5px] ${UNIFIED_EXPIRY_TEXT_CLASS} text-center flex items-center justify-center ${slotHighlightClass(v1, refDate)}`}
         >
           {v1}
         </div>
