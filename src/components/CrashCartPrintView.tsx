@@ -359,18 +359,8 @@ export function CrashCartPrintView({ cart }: CrashCartPrintViewProps) {
       <div className="appendix2-page bg-white border border-slate-300 shadow-sm mx-auto">
         <OfficialHeader />
 
-        <div className="flex items-baseline justify-between mb-0.5 shrink-0">
+        <div className="mb-0.5 shrink-0">
           <div className="text-[11px] font-bold underline">Appendix 2</div>
-          <div className="appendix2-sans text-[8.5px] flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 bg-[#f59e0b] border border-black" />
-              <span>Near Expiry (&le; 3 months)</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 bg-[#dc2626] border border-black" />
-              <span>Expired</span>
-            </span>
-          </div>
         </div>
         <div className="text-center text-[12px] mb-1.5 shrink-0">
           Checklist Template – For Crash Cart &amp; Defibrillator - Adult/Pediatric
