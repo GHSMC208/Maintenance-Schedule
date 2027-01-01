@@ -32,11 +32,14 @@ import type {
   WeeklyStockRow,
 } from '../types/ward';
 import {
+  addDaysIso,
   autoCorrectDateInput,
   formatMonthYear,
+  formatSlashDate,
   getCrashCartSlotExpirySeverity,
   getExpiryStatus,
   getTodayIso,
+  parseDisplayDateToIso,
 } from '../utils/dateUtils';
 import { AUTO_NEAR_PREFIX, collectNearExpiryCandidates } from '../utils/nearExpirySync';
 import type { PermissionLevel } from '../types/auth';
@@ -631,6 +634,34 @@ function CadEditor({
   const updateDayDate = (dayIdx: number, val: string) => {
     const next = [...form.dayDates];
     next[dayIdx] = val;
+    if (dayIdx === 0) {
+      const trimmed = val.trim();
+      if (/\b\d{4}\b/.test(trimmed) || /^\d{8}$/.test(trimmed)) {
+        const startIso = parseDisplayDateToIso(trimmed, false);
+        if (startIso) {
+          for (let i = 1; i < next.length; i += 1) {
+            next[i] = formatSlashDate(addDaysIso(startIso, i));
+          }
+        }
+      }
+    }
+    onChange({ dayDates: next });
+  };
+
+  const commitDayDate = (dayIdx: number, raw: string) => {
+    const corrected = autoCorrectDateInput(raw, 'date');
+    const next = [...form.dayDates];
+    if (dayIdx === 0) {
+      const startIso = parseDisplayDateToIso(corrected, false);
+      if (startIso) {
+        for (let i = 0; i < next.length; i += 1) {
+          next[i] = formatSlashDate(addDaysIso(startIso, i));
+        }
+        onChange({ dayDates: next });
+        return;
+      }
+    }
+    next[dayIdx] = corrected;
     onChange({ dayDates: next });
   };
 
@@ -714,11 +745,19 @@ function CadEditor({
                     type="text"
                     value={d}
                     onChange={(e) => updateDayDate(dIdx, e.target.value)}
-                    onBlur={(e) =>
-                      updateDayDate(dIdx, autoCorrectDateInput(e.target.value, 'date'))
+                    onBlur={(e) => commitDayDate(dIdx, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        commitDayDate(dIdx, e.currentTarget.value);
+                      }
+                    }}
+                    placeholder={dIdx === 0 ? 'Day 1 (dd/mm/yyyy)' : 'dd/mm/yyyy'}
+                    title={
+                      dIdx === 0
+                        ? 'Enter Day 1 date (dd/mm/yyyy) to auto-fill Days 2–7'
+                        : `Day ${dIdx + 1} (dd/mm/yyyy)`
                     }
-                    placeholder={`Day ${dIdx + 1}`}
-                    className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-slate-200 rounded"
+                    className="w-full px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-center bg-white border border-slate-200 rounded"
                   />
                 </th>
               ))}

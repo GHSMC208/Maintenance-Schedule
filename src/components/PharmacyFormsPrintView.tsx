@@ -4,7 +4,11 @@ import type {
   PharmacyRequestForm,
   WeeklyStockChecklistForm,
 } from '../types/ward';
-import { getCrashCartSlotExpirySeverity, getTodayIso } from '../utils/dateUtils';
+import {
+  autoCorrectDateInput,
+  getCrashCartSlotExpirySeverity,
+  getTodayIso,
+} from '../utils/dateUtils';
 
 function expiryHl(val: string): string {
   const sev = getCrashCartSlotExpirySeverity(val, getTodayIso());
@@ -78,9 +82,9 @@ export function CadPrintPage({ form }: { form: CadChecklistForm }) {
                     <th
                       key={`day-hdr-${idx}`}
                       colSpan={3}
-                      className="border border-black border-r-2 px-1 py-1 text-center font-semibold text-[9px]"
+                      className="border border-black border-r-2 px-1 py-1 text-center font-semibold text-[9px] whitespace-nowrap tabular-nums"
                     >
-                      {d}
+                      {autoCorrectDateInput(d, 'date')}
                     </th>
                   ))}
                 </tr>
