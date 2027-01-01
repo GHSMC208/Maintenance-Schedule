@@ -46,12 +46,16 @@ export function syncPharmacyFormItemsIntoIvMeds(
         break;
       }
     }
+    const parsedExps = [row.expiryDate, ...(row.extraExpiryDates || [])]
+      .map((d) => parseFirstIsoDate(d))
+      .filter((d): d is string => Boolean(d))
+      .sort();
     entries.push({
       medGroup: 'cad',
       name,
       quantity: latestQty,
       parLevel: latestQty,
-      expiryDate: parseFirstIsoDate(row.expiryDate),
+      expiryDate: parsedExps[0] ?? null,
       locationDetail: 'CAD Double-Lock Cabinet',
     });
   }

@@ -9,6 +9,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { inferIvMedsGroup } from '../data/ivMedsSeed';
@@ -674,6 +675,35 @@ function CadEditor({
     onChange({ rows: next });
   };
 
+  const addExtraExpiry = (rowIdx: number) => {
+    const next = form.rows.map((r, i) => {
+      if (i !== rowIdx) return r;
+      const existing = r.extraExpiryDates || [];
+      if (existing.length >= 5) return r;
+      return { ...r, extraExpiryDates: [...existing, ''] };
+    });
+    onChange({ rows: next });
+  };
+
+  const updateExtraExpiry = (rowIdx: number, extraIdx: number, val: string) => {
+    const next = form.rows.map((r, i) => {
+      if (i !== rowIdx) return r;
+      const extras = [...(r.extraExpiryDates || [])];
+      extras[extraIdx] = val;
+      return { ...r, extraExpiryDates: extras };
+    });
+    onChange({ rows: next });
+  };
+
+  const removeExtraExpiry = (rowIdx: number, extraIdx: number) => {
+    const next = form.rows.map((r, i) => {
+      if (i !== rowIdx) return r;
+      const extras = (r.extraExpiryDates || []).filter((_, idx) => idx !== extraIdx);
+      return { ...r, extraExpiryDates: extras.length > 0 ? extras : undefined };
+    });
+    onChange({ rows: next });
+  };
+
   const updateShiftCell = (rowIdx: number, shiftIdx: number, val: string) => {
     const next = form.rows.map((r, i) => {
       if (i !== rowIdx) return r;
@@ -805,21 +835,95 @@ function CadEditor({
                       className="w-full px-2 py-1 text-xs font-medium border border-transparent hover:border-slate-200 focus:border-teal-700 rounded focus:outline-none"
                     />
                   </td>
-                  <td className="p-1 border-r border-slate-200">
-                    <input
-                      type="text"
-                      value={row.expiryDate}
-                      onChange={(e) => updateRowField(rIdx, 'expiryDate', e.target.value)}
-                      onBlur={(e) =>
-                        updateRowField(
-                          rIdx,
-                          'expiryDate',
-                          autoCorrectDateInput(e.target.value, 'date-or-month')
-                        )
-                      }
-                      placeholder="dd/mm/yyyy"
-                      className={`w-full px-1.5 py-1 text-[11px] font-mono text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${expClass}`}
-                    />
+                  <td className="p-1 border-r border-slate-200 align-top">
+                    <div className="space-y-1 min-w-[116px]">
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={row.expiryDate}
+                          onChange={(e) => updateRowField(rIdx, 'expiryDate', e.target.value)}
+                          onBlur={(e) =>
+                            updateRowField(
+                              rIdx,
+                              'expiryDate',
+                              autoCorrectDateInput(e.target.value, 'date-or-month')
+                            )
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              updateRowField(
+                                rIdx,
+                                'expiryDate',
+                                autoCorrectDateInput(e.currentTarget.value, 'date-or-month')
+                              );
+                            }
+                          }}
+                          placeholder="dd/mm/yyyy"
+                          className={`w-full px-1.5 py-1 text-[11px] font-mono tabular-nums text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${expClass}`}
+                        />
+                        {(row.extraExpiryDates?.length || 0) < 5 && (
+                          <button
+                            type="button"
+                            onClick={() => addExtraExpiry(rIdx)}
+                            title="Add another expiry date for this medicine"
+                            aria-label={`Add another expiry date for ${row.drugName || 'medicine'}`}
+                            className="shrink-0 p-1 text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                      {(row.extraExpiryDates || []).map((extraVal, extraIdx) => {
+                        const extraSev = getCrashCartSlotExpirySeverity(extraVal, today);
+                        const extraClass =
+                          extraSev === 'expired'
+                            ? 'bg-rose-100 border-rose-400 text-rose-900 font-semibold'
+                            : extraSev === 'near-3m'
+                              ? 'bg-amber-100 border-amber-400 text-amber-950 font-semibold'
+                              : 'bg-white border-slate-200';
+                        return (
+                          <div
+                            key={`${row.id}-extra-exp-${extraIdx}`}
+                            className="flex items-center gap-1"
+                          >
+                            <input
+                              type="text"
+                              value={extraVal}
+                              onChange={(e) =>
+                                updateExtraExpiry(rIdx, extraIdx, e.target.value)
+                              }
+                              onBlur={(e) =>
+                                updateExtraExpiry(
+                                  rIdx,
+                                  extraIdx,
+                                  autoCorrectDateInput(e.target.value, 'date-or-month')
+                                )
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  updateExtraExpiry(
+                                    rIdx,
+                                    extraIdx,
+                                    autoCorrectDateInput(e.currentTarget.value, 'date-or-month')
+                                  );
+                                }
+                              }}
+                              placeholder={`Exp ${extraIdx + 2}`}
+                              className={`w-full px-1.5 py-1 text-[11px] font-mono tabular-nums text-center border rounded focus:outline-none focus:ring-1 focus:ring-teal-700 ${extraClass}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeExtraExpiry(rIdx, extraIdx)}
+                              title={`Remove expiry date ${extraIdx + 2}`}
+                              aria-label={`Remove expiry date ${extraIdx + 2}`}
+                              className="shrink-0 p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </td>
                   {row.shifts.map((val, sIdx) => (
                     <td

@@ -79,19 +79,23 @@ export function collectNearExpiryCandidates(
   // 2. Highlighted near-expiry CAD Checklist items
   for (const row of pharmacyForms.cad.rows) {
     const name = row.drugName.trim();
-    const exp = row.expiryDate.trim();
-    if (!name || !exp) continue;
-    if (isHighlighted(exp, todayIso)) {
-      candidates.push({
-        autoId: `${AUTO_NEAR_PREFIX}cad::${row.id}`,
-        sourceType: 'pharmacy-form',
-        sourceLabel: 'CAD Checklist',
-        medicationName: `${name} [CAD]`,
-        wardQuantity: '',
-        currentQty: '',
-        expDate: exp,
-      });
-    }
+    if (!name) continue;
+    const allExps = [row.expiryDate, ...(row.extraExpiryDates || [])];
+    allExps.forEach((rawExp, idx) => {
+      const exp = rawExp.trim();
+      if (!exp) return;
+      if (isHighlighted(exp, todayIso)) {
+        candidates.push({
+          autoId: idx === 0 ? `${AUTO_NEAR_PREFIX}cad::${row.id}` : `${AUTO_NEAR_PREFIX}cad::${row.id}::${idx}`,
+          sourceType: 'pharmacy-form',
+          sourceLabel: 'CAD Checklist',
+          medicationName: `${name} [CAD]`,
+          wardQuantity: '',
+          currentQty: '',
+          expDate: exp,
+        });
+      }
+    });
   }
 
   // 3. Highlighted near-expiry Weekly Stock Pharmacy Forms (High-Alert, Refrigerator, Med Stock, IV Fluids & Lotions)

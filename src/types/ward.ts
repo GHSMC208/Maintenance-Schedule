@@ -304,6 +304,7 @@ export interface CadDrugRow {
   id: string;
   drugName: string;
   expiryDate: string;
+  extraExpiryDates?: string[];
   shifts: string[]; // length 21 (7 days x M, E, N)
 }
 

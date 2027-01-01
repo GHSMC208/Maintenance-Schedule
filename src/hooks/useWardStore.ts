@@ -1076,6 +1076,13 @@ function normalizeStoreDates(store: WardStoreData): WardStoreData {
           rows: pf.cad.rows.map((r) => ({
             ...r,
             expiryDate: autoCorrectDateInput(r.expiryDate, 'multi-text'),
+            ...(Array.isArray(r.extraExpiryDates)
+              ? {
+                  extraExpiryDates: r.extraExpiryDates.map((d) =>
+                    autoCorrectDateInput(d, 'multi-text')
+                  ),
+                }
+              : {}),
           })),
         },
         weeklyForms: {

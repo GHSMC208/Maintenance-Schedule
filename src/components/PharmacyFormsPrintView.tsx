@@ -103,11 +103,35 @@ export function CadPrintPage({ form }: { form: CadChecklistForm }) {
                     <td className="border border-black border-r-2 px-1.5 py-[2px] font-bold text-[9.5px] whitespace-nowrap">
                       {row.drugName}
                     </td>
-                    <td
-                      className={`border border-black border-r-2 px-1 py-[2px] text-center text-[9px] ${expiryHl(row.expiryDate)}`}
-                    >
-                      {row.expiryDate}
-                    </td>
+                    {(() => {
+                      const allExps = [row.expiryDate, ...(row.extraExpiryDates || [])]
+                        .map((d) => autoCorrectDateInput(d, 'date-or-month').trim())
+                        .filter(Boolean);
+                      if (allExps.length <= 1) {
+                        const single = allExps[0] || '';
+                        return (
+                          <td
+                            className={`border border-black border-r-2 px-1 py-[2px] text-center text-[9px] whitespace-nowrap tabular-nums ${expiryHl(single)}`}
+                          >
+                            {single}
+                          </td>
+                        );
+                      }
+                      return (
+                        <td className="border border-black border-r-2 p-0 align-middle">
+                          <div className="flex flex-col divide-y divide-black/50">
+                            {allExps.map((expVal, expIdx) => (
+                              <div
+                                key={`${row.id}-pr-exp-${expIdx}`}
+                                className={`px-1 py-[1px] text-center text-[8.5px] leading-tight whitespace-nowrap tabular-nums ${expiryHl(expVal)}`}
+                              >
+                                {expVal}
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      );
+                    })()}
                     {row.shifts.map((val, sIdx) => {
                       const isBlockEnd = (sIdx + 1) % 3 === 0;
                       return (
